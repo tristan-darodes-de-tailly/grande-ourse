@@ -45,3 +45,5 @@ public/canvaskit.wasm
 
 # essais
 test-results/
+.vercel
+.env*
