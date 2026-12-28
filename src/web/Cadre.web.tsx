@@ -31,7 +31,7 @@ export function Cadre({ pret, children }: Props) {
     <View style={styles.page}>
       {cadre ? <Decor /> : null}
       <View style={cadre ? styles.scene : styles.plein}>
-        {cadre?.texte && pret ? <Propos court={fenetre.height < 700} serre={fenetre.width < 960} /> : null}
+        {cadre?.texte ? <Propos pret={pret} court={fenetre.height < 700} serre={fenetre.width < 960} /> : null}
         <View style={cadre ? [styles.coque, { width: cadre.largeur + 2 * COQUE, height: cadre.hauteur + 2 * COQUE }] : styles.plein}>
           {cadre ? (
             <>
@@ -63,9 +63,10 @@ export function Cadre({ pret, children }: Props) {
   );
 }
 
-function Propos({ court, serre }: { court: boolean; serre: boolean }) {
+/** Sa place est prise avant que les polices arrivent : le téléphone ne se décale pas quand le texte apparaît. */
+function Propos({ pret, court, serre }: { pret: boolean; court: boolean; serre: boolean }) {
   return (
-    <View style={[styles.propos, serre && styles.proposSerre, { gap: court ? 14 : 20 }]}>
+    <View style={[styles.propos, serre && styles.proposSerre, { opacity: pret ? 1 : 0, gap: court ? 14 : 20 }]}>
       <View>
         {court ? null : <Embleme largeur={132} />}
         <Text style={[corps('titreFort', serre ? 40 : 58, 1.25), styles.creme, styles.serif]} accessibilityRole="header">
