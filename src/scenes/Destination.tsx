@@ -105,7 +105,7 @@ export function Destination({ entree, active, largeur, hauteur, ville, reduit, r
     setHauteurBas(mesures.bas);
   };
 
-  const hautDeLune = Math.max(basDuNom(marges.top, tailleDuNom(largeur, destination.nom.length)) + 34, horizon - 300 * echelle);
+  const hautDeLune = Math.max(basDuNom(marges.top, tailleDuNom(largeur, destination.nom)) + 34, horizon - 300 * echelle);
 
   return (
     <GestureDetector gesture={gestes}>

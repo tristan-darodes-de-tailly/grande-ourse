@@ -20,7 +20,7 @@ interface Props {
 
 /** Le nom en très grand, lettre après lettre. Quand la fiche monte, il se range à côté du bouton de retour. */
 export function NomDeVille({ nom, pays, largeur, haut, entree, doigt, fiche }: Props) {
-  const taille = tailleDuNom(largeur, nom.length);
+  const taille = tailleDuNom(largeur, nom);
   const reduction = Math.min(1, 34 / taille);
   const range = useAnimatedStyle(() => {
     const f = Math.min(1, Math.max(0, fiche.get()));
