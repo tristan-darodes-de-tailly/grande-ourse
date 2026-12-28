@@ -42,11 +42,7 @@ function cran() {
   if (Platform.OS !== 'web') void Haptics.selectionAsync();
 }
 
-interface Props extends ProprietesDeScene {
-  passerOuverture: () => void;
-}
-
-export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit, choisirVille, continuer, passerOuverture }: Props) {
+export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit, choisirVille, continuer, passerOuverture }: ProprietesDeScene) {
   const marges = useSafeAreaInsets();
   const [hauteurDesCartes, setHauteurDesCartes] = useState(128);
 

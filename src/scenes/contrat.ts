@@ -17,9 +17,20 @@ export interface ProprietesDeScene {
   /** Le système demande moins d'animations : les grands déplacements deviennent des fondus. */
   reduit: boolean;
   choisirVille: (ville: Ville) => void;
-  /** Fonction du fil d'affichage : le passage commence à l'instant du toucher. */
+  /**
+   * Passe à l'étape suivante. Fonction du fil d'affichage : un geste l'appelle directement et le passage commence
+   * à l'instant du toucher ; depuis un bouton React, on écrit `scheduleOnUI(continuer)`.
+   */
   continuer: () => void;
   revenir: () => void;
+  /** Saute l'ouverture ; seule la carte s'en sert. */
+  passerOuverture: () => void;
+}
+
+/** Durée d'un passage, en secondes : pour arriver sur une scène depuis la précédente, et pour en repartir en arrière. */
+export interface Passage {
+  aller: number;
+  retour: number;
 }
 
 /** Durée des passages en secondes, au départ de l'étape indiquée ; `ouverture` précède la carte. */

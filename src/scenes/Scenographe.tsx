@@ -13,18 +13,17 @@ import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import { borner } from '@/dessin/calculs';
 import { preparerVille } from '@/dessin/villes';
-import { rang, type Etape } from '@/domaine/etapes';
+import { ETAPES, rang } from '@/domaine/etapes';
 import { useParcours } from '@/etat/parcours';
 import { couleurs } from '@/theme/couleurs';
 
-import { Carte } from './Carte';
 import { DUREES, type ProprietesDeScene } from './contrat';
-import { Destination } from './Destination';
 import { echelleDeLaVille } from './destination/miseEnPage';
+import { ALLERS, RETOURS, SCENES } from './registre';
 
 /**
  * Le chef de scène. Une seule valeur, `avance`, dit où l'on est dans le parcours : 0 sur la carte, 1 à la destination,
- * et toutes les valeurs intermédiaires pendant les passages. Avant 0, l'ouverture. Revenir, c'est la faire reculer.
+ * 2 à la nuit… et toutes les valeurs intermédiaires pendant les passages. Avant 0, l'ouverture. Revenir, c'est la faire reculer.
  */
 export function Scenographe() {
   const [taille, setTaille] = useState({ largeur: 0, hauteur: 0 });
@@ -40,7 +39,10 @@ export function Scenographe() {
 }
 
 function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
-  const { etape, ville, ouvertureVue, finirOuverture, choisirVille, aller, revenir } = useParcours();
+  const etape = useParcours((p) => p.etape);
+  const ville = useParcours((p) => p.ville);
+  const ouvertureVue = useParcours((p) => p.ouvertureVue);
+  const { finirOuverture, choisirVille, aller, revenir } = useParcours.getState();
   const reduit = useReducedMotion();
   const but = rang(etape);
   const avance = useSharedValue(ouvertureVue ? but : -1);
@@ -59,7 +61,7 @@ function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
     finirOuverture();
   };
   /**
-   * Joue le passage dans le fil d'affichage. Un geste l'appelle sans attendre React : la caméra part au toucher,
+   * Joue le passage dans le fil d'affichage. Un geste l'appelle sans attendre React : le mouvement part au toucher,
    * pendant que la scène d'arrivée se monte. L'effet ci-dessous le rappelle ensuite, sans rien relancer.
    */
   const jouer = (vers: number) => {
@@ -67,7 +69,14 @@ function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
     const ici = avance.get();
     if ((cible.get() === vers && ici >= 0) || ici === vers) return;
     cible.set(vers);
-    const secondes = ici < 0 ? DUREES.ouverture : ici < vers ? DUREES.plongee : DUREES.retour;
+    // Plus d'une étape d'écart (retour à la carte après un billet) : on ne rejoue pas tout le parcours, on y est.
+    if (ici >= 0 && Math.abs(vers - ici) > 1.5) {
+      avance.set(vers);
+      scheduleOnRN(arriver, vers);
+      return;
+    }
+    // À l'aller, la durée est celle de la scène où l'on arrive ; au retour, celle de la scène qu'on quitte.
+    const secondes = ici < 0 ? DUREES.ouverture : ici < vers ? (ALLERS[Math.ceil(vers)] ?? 1) : (RETOURS[Math.ceil(ici)] ?? 1);
     avance.set(
       withTiming(vers, { duration: 1000 * secondes * Math.min(1, Math.abs(vers - ici)), easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (fini) => {
         if (fini) scheduleOnRN(arriver, vers);
@@ -81,10 +90,9 @@ function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
   }, [but]);
 
   const reculer = () => {
-    const vers = rang(useParcours.getState().etape) - 1;
-    if (vers < 0) return false;
-    scheduleOnUI(jouer, vers);
-    return revenir();
+    if (!revenir()) return false;
+    scheduleOnUI(jouer, rang(useParcours.getState().etape));
+    return true;
   };
   useEffect(() => {
     const abonnement = BackHandler.addEventListener('hardwareBackPress', reculer);
@@ -99,10 +107,15 @@ function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
     return () => clearTimeout(attente);
   }, [echelle, ville]);
 
-  const versDestination = () => {
-    'worklet';
-    jouer(rang('destination'));
-    scheduleOnRN(aller, 'destination');
+  /** Le passage vers l'étape suivante, pour la scène de ce rang. */
+  const versLaSuite = (r: number) => {
+    const suivante = ETAPES[r + 1];
+    return () => {
+      'worklet';
+      if (suivante === undefined) return;
+      jouer(r + 1);
+      scheduleOnRN(aller, suivante);
+    };
   };
   const passerOuverture = () => {
     'worklet';
@@ -113,43 +126,29 @@ function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
     );
   };
 
-  const montee = (e: Etape) => rang(e) === but || rang(e) === quittee;
   const commun = {
     largeur,
     hauteur,
     ville,
     reduit,
     choisirVille,
+    passerOuverture,
     revenir: () => void reculer(),
   };
 
   return (
     <>
-      {montee('carte') ? (
-        <Place rang={rang('carte')} avance={avance}>
-          {(valeurs) => (
-            <Carte
-              {...commun}
-              {...valeurs}
-              active={etape === 'carte'}
-              continuer={versDestination}
-              passerOuverture={passerOuverture}
-            />
-          )}
-        </Place>
-      ) : null}
-      {montee('destination') ? (
-        <Place rang={rang('destination')} avance={avance}>
-          {(valeurs) => <Destination {...commun} {...valeurs} key={ville} active={etape === 'destination'} continuer={rester} />}
-        </Place>
-      ) : null}
+      {ETAPES.map((e, r) => {
+        if (r !== but && r !== quittee) return null;
+        const Scene = SCENES[e];
+        return (
+          <Place key={e} rang={r} avance={avance}>
+            {(valeurs) => <Scene {...commun} {...valeurs} key={e === 'destination' ? ville : e} active={etape === e} continuer={versLaSuite(r)} />}
+          </Place>
+        );
+      })}
     </>
   );
-}
-
-/** L'étape suivante n'a pas encore de scène. */
-function rester() {
-  'worklet';
 }
 
 /** Traduit l'avance du parcours en entrée et sortie pour la scène de ce rang. */

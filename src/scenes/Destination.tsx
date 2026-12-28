@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { ReduceMotion, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnUI } from 'react-native-worklets';
 
 import { borner, partie, sortieDouce } from '@/dessin/calculs';
 import { useHorloge } from '@/dessin/horloge';
@@ -25,7 +26,7 @@ const COURSE_DU_DOIGT = 190;
 /** Hauteurs de la fiche : une estimation, puis la mesure de la visite précédente, pour ne pas redessiner la scène à l'arrivée. */
 const mesures = { haut: 160, bas: 345 };
 
-export function Destination({ entree, active, largeur, hauteur, ville, reduit, revenir }: ProprietesDeScene) {
+export function Destination({ entree, active, largeur, hauteur, ville, reduit, continuer, revenir }: ProprietesDeScene) {
   const marges = useSafeAreaInsets();
   const destination = DESTINATIONS[ville];
   const echelle = echelleDeLaVille(largeur, hauteur);
@@ -127,14 +128,11 @@ export function Destination({ entree, active, largeur, hauteur, ville, reduit, r
         />
 
         <Animated.View style={[styles.zoneDuBouton, { paddingBottom: marges.bottom + 14 }, bouton]}>
-          <View style={styles.bouton} accessible accessibilityRole="button" accessibilityState={{ disabled: true }} accessibilityLabel="Choisir ma nuit, bientôt">
+          <Pressable style={styles.bouton} onPress={() => scheduleOnUI(continuer)} accessibilityRole="button" accessibilityLabel="Choisir ma nuit">
             <Text style={[textes.bouton, styles.boutonTexte]} maxFontSizeMultiplier={1.2}>
               Choisir ma nuit
             </Text>
-            <Text style={[textes.etiquette, styles.bientot]} maxFontSizeMultiplier={1.2}>
-              Bientôt
-            </Text>
-          </View>
+          </Pressable>
         </Animated.View>
 
         <Animated.View style={[styles.retour, { top: marges.top + 6 }, retour]}>
@@ -258,9 +256,8 @@ const Toile = memo(function Toile({ ville, largeur, hauteur, horizon, course, ha
 const styles = StyleSheet.create({
   plein: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   zoneDuBouton: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 12, paddingHorizontal: 20, backgroundColor: FOND_DE_FICHE },
-  bouton: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 28, backgroundColor: voile(couleurs.acier, 0.16), borderWidth: 1.5, borderColor: voile(couleurs.acier, 0.4) },
-  boutonTexte: { color: couleurs.creme },
-  bientot: { color: couleurs.nuit, backgroundColor: couleurs.or, paddingHorizontal: 9, paddingVertical: 2, borderRadius: 11, overflow: 'hidden' },
+  bouton: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 28, backgroundColor: couleurs.or },
+  boutonTexte: { color: couleurs.nuit },
   retour: { position: 'absolute', left: 14 },
   rond: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: voile(couleurs.nuit, 0.6), borderWidth: 1, borderColor: voile(couleurs.acier, 0.5) },
   chevron: { width: 12, height: 12, marginLeft: 5, borderLeftWidth: 2.4, borderBottomWidth: 2.4, borderColor: couleurs.creme, transform: [{ rotate: '45deg' }] },
