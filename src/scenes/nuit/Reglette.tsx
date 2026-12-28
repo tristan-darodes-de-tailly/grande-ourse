@@ -58,6 +58,7 @@ export function Reglette({ nuits, prix, choisie, largeur, position, veillee, act
   });
   const toucher = useTapGesture({
     enabled: active,
+    maxDistance: 12,
     onDeactivate: (e) => {
       'worklet';
       if (!e.canceled) aller(position.get() + (e.x - largeur / 2) / ECART);

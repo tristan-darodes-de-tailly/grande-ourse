@@ -61,6 +61,8 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
 
   /** Rang, à virgule, de la carte au centre : tout le reste en découle. */
   const position = useSharedValue<number>(VILLES.indexOf(ville));
+  /** La carte où l'on est, ou celle vers laquelle on file : c'est la ville du parcours. */
+  const visee = useSharedValue<number>(VILLES.indexOf(ville));
   const origine = useSharedValue(0);
   const presse = useSharedValue(0);
   const vol = useSharedValue(1);
@@ -129,6 +131,7 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
 
   const allerVers = (rang: number, vitesse: number) => {
     'worklet';
+    visee.set(rang);
     scheduleOnRN(arriver, rang);
     if (Math.abs(rang - position.get()) <= 1.2) {
       position.set(withSpring(rang, { mass: 1, stiffness: 95, damping: 17, velocity: vitesse, reduceMotion: ReduceMotion.Never }));
@@ -145,7 +148,7 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
   /** Pour un lecteur d'écran, qui active une carte sans la toucher. */
   const activer = (rang: number) => {
     'worklet';
-    if (rang === Math.round(position.get())) continuer();
+    if (rang === visee.get()) continuer();
     else allerVers(rang, 0);
   };
 
@@ -178,6 +181,8 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
   const toucher = useTapGesture({
     enabled: active,
     maxDuration: 600,
+    // Au-delà, ce n'est plus un toucher : un balayage vers le haut n'ouvre pas la ville.
+    maxDistance: 12,
     onBegin: (e) => {
       'worklet';
       if (e.y > hautDesCartes) presse.set(withTiming(1, { duration: 70 }));
@@ -203,7 +208,6 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
         partirVers(acces);
         return;
       }
-      const centre = Math.round(position.get());
       let vise = -1;
       if (e.y > hautDesCartes) {
         vise = borner(Math.round(position.get() + (e.x - largeur / 2) / pas), 0, DERNIERE);
@@ -221,7 +225,8 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
         }
       }
       if (vise < 0) return;
-      if (vise === centre) continuer();
+      // Pendant qu'une carte finit de glisser, c'est sa ville qui est choisie, pas encore celle du milieu de l'écran.
+      if (vise === visee.get()) continuer();
       else allerVers(vise, 0);
     },
     onFinalize: () => {
@@ -246,8 +251,10 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
 
   // Au retour d'une autre scène, la ville a pu changer (adresse directe) : la caméra se recale sans voyage.
   useEffect(() => {
-    if (!active) position.set(VILLES.indexOf(ville));
-  }, [active, position, ville]);
+    if (active) return;
+    position.set(VILLES.indexOf(ville));
+    visee.set(VILLES.indexOf(ville));
+  }, [active, position, ville, visee]);
 
   return (
     <GestureDetector gesture={gestes}>
