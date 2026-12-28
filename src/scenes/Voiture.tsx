@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { vibrer } from '@/composants/vibrer';
-import { borner, sortieDouce } from '@/dessin/calculs';
+import { borner, partie, sortieDouce } from '@/dessin/calculs';
 import { PANNEAU_VOITURE, trainAQuai, zoneDeLaVoiture } from '@/dessin/gare/miseEnPage';
 import { TEMPS, moment } from '@/dessin/gare/temps';
 import { laisserLaVue, useCamera } from '@/dessin/voiture/camera';
@@ -180,6 +180,8 @@ export function Voiture({ entree, sortie, active, largeur, hauteur, ville, redui
   const { rangees, partir } = useSortie(sortie, continuer, 0.36);
   const panneau = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - arrive(entree.get()) + rangees.get()) * (PANNEAU_VOITURE + marges.bottom + 20) }] }));
   const entete = useAnimatedStyle(() => ({ opacity: arrive(entree.get()) * (1 - rangees.get()), transform: [{ translateY: -30 * (1 - arrive(entree.get())) }] }));
+  // Le retour est là dès le départ du quai : la montée à bord dure près de cinq secondes, et l'iPhone n'a pas de bouton système.
+  const retour = useAnimatedStyle(() => ({ opacity: partie(entree.get(), 0.02, 0.1) * (1 - rangees.get()) }));
   const loupe = useAnimatedStyle(() => {
     const t = borner((entier / vue.get().champ - 1.05) * 4);
     return { opacity: t * arrive(entree.get()) * (1 - rangees.get()), transform: [{ scale: 0.6 + 0.4 * t }] };
@@ -222,10 +224,12 @@ export function Voiture({ entree, sortie, active, largeur, hauteur, ville, redui
         </View>
       </GestureDetector>
 
-      <Animated.View style={[styles.entete, { top: marges.top + 4 }, entete]} pointerEvents="box-none">
+      <Animated.View style={[styles.retour, { top: marges.top + 6 }, retour]}>
         <Pressable onPress={revenir} accessibilityRole="button" accessibilityLabel="Revenir au quai" style={styles.rond}>
           <View style={styles.chevron} />
         </Pressable>
+      </Animated.View>
+      <Animated.View style={[styles.entete, { top: marges.top + 4 }, entete]} pointerEvents="none">
         <Libelle texte={texte} detail={detail} largeur={largeur - 28 - 46 - 10} />
       </Animated.View>
 
@@ -268,7 +272,8 @@ export function Voiture({ entree, sortie, active, largeur, hauteur, ville, redui
 
 const styles = StyleSheet.create({
   plein: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
-  entete: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  retour: { position: 'absolute', left: 14 },
+  entete: { position: 'absolute', left: 14 + 46 + 10, right: 14 },
   rond: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#141B40', borderWidth: 1, borderColor: voile(couleurs.acier, 0.5) },
   chevron: { width: 12, height: 12, marginLeft: 5, borderLeftWidth: 2.4, borderBottomWidth: 2.4, borderColor: couleurs.creme, transform: [{ rotate: '45deg' }] },
   loupe: { position: 'absolute', right: 14 },
