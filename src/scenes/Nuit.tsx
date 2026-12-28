@@ -20,6 +20,7 @@ import { couleurs, voile } from '@/theme/couleurs';
 import { corps, textes } from '@/theme/textes';
 
 import type { Passage, ProprietesDeScene } from './contrat';
+import { Envol } from './nuit/Envol';
 import { Gare } from './nuit/Gare';
 import { Reglette } from './nuit/Reglette';
 import { Rideau } from './nuit/Rideau';
@@ -50,6 +51,7 @@ export function Nuit(proprietes: ProprietesDeScene) {
     <View style={styles.plein} pointerEvents={active ? 'auto' : 'none'} collapsable={false}>
       <Rideau entree={entree} largeur={largeur} horizon={niveauDuQuai(hauteur, marges) - 12} reduit={reduit} />
       {pret ? <SurLeQuai {...proprietes} marges={marges} auRetour={auRetour} /> : null}
+      {auRetour || reduit ? null : <Envol largeur={largeur} horizon={niveauDuQuai(hauteur, marges)} />}
     </View>
   );
 }

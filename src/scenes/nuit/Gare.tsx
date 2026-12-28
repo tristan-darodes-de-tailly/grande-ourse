@@ -92,8 +92,8 @@ export const Gare = memo(function Gare({ largeur, hauteur, marges, reduit, nuits
   const ecart = useDerivedValue(() => (reduit ? 0 : doux(moment(sortie.get(), 'bascule'))));
   const fond = useDerivedValue(() => [{ translateX: (1 - doux(e(entree.get(), 0, 0.75))) * (largeur + 30) }]);
   const rideau = useDerivedValue(() => [{ translateX: reduit ? 0 : decalageDuRideau(passage.get(), largeur) }]);
-  const lieuDesToits = useDerivedValue(() => [{ translateX: (1 - sortieDouce(e(entree.get(), 0.2, 1.1))) * largeur * 0.5 }, { translateY: horizon - 10 + 120 * ecart.get() }, { scaleY: taille }]);
-  const lieuDuQuai = useDerivedValue(() => [{ translateX: (1 - sortieDouce(e(entree.get(), 0.1, 0.95))) * largeur * 1.5 }, { translateY: quai + ecart.get() * (profondeur + 60) }]);
+  const lieuDesToits = useDerivedValue(() => [{ translateX: (1 - sortieDouce(e(entree.get(), 0, 0.95))) * largeur * 0.5 }, { translateY: horizon - 10 + 120 * ecart.get() }, { scaleY: taille }]);
+  const lieuDuQuai = useDerivedValue(() => [{ translateX: (1 - sortieDouce(e(entree.get(), 0, 0.85))) * largeur * 1.5 }, { translateY: quai + ecart.get() * (profondeur + 60) }]);
   const haut = useDerivedValue(() => [{ translateY: (rebond(e(entree.get(), 0.4, 1.05), 0.9) - 1) * (arche + 70) - ecart.get() * (arche + 200) }]);
   const lieuDuTableau = useDerivedValue(() => [
     { translateX: tableau.x },
