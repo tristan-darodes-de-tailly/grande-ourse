@@ -18,7 +18,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
-import { borner, doux, partie, sortieDouce } from '@/dessin/calculs';
+import { borner, doux, melanger, partie, sortieDouce } from '@/dessin/calculs';
 import { imageDeCarte } from '@/dessin/fondDeCarte';
 import { useHorloge } from '@/dessin/horloge';
 import { LISTE, VILLES } from '@/domaine/destinations';
@@ -32,11 +32,16 @@ import { CONSTELLATION, LIENS, MOMENTS } from './carte/constellation';
 import { Etoile, Lien } from './carte/Etoile';
 import { Ligne, useEpaisseurs } from './carte/Ligne';
 import { Lumieres, Paris } from './carte/Lumieres';
+import { DUREE, mener, ouvrirLeCarnet, ouvrirLesBillets, versBillets, versCarnet } from './commun/annexes';
 import { DUREES, type ProprietesDeScene } from './contrat';
 
 const DERNIERE = VILLES.length - 1;
 const FIN_DE_PLONGEE = 0.95 / DUREES.plongee;
 const POLICE_DES_NOMS = require('@expo-google-fonts/manrope/700Bold/Manrope_700Bold.ttf') as number;
+
+/** Le passage vers le carnet rejoue l'ouverture à l'envers, jusqu'au moment où il ne reste que la constellation. */
+const CIEL_SEUL = 0.4;
+const ACCES = { largeur: 116, hauteur: 44, ecart: 8 } as const;
 
 function cran() {
   if (Platform.OS !== 'web') void Haptics.selectionAsync();
@@ -62,12 +67,18 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
   const departDuVol = useSharedValue<Camera>({ x: 0, y: 0, k: 1, ex: 0, ey: 0 });
   const onde = useSharedValue({ x: 0, y: 0 });
   const ondeAvance = useSharedValue(1);
+  const accesPresse = useSharedValue(0);
+  const enfonce = useSharedValue(0);
 
   const plongee = useDerivedValue(() => partie(sortie.get(), 0, FIN_DE_PLONGEE));
+  /** L'ouverture, ou son retour en arrière quand on part vers le carnet. */
+  const vue = useDerivedValue(() => (reduit ? entree.get() : Math.min(entree.get(), melanger(1, CIEL_SEUL, versCarnet.get()))));
+  /** En-tête et cartes, qui s'effacent aussi devant les billets. */
+  const presence = useDerivedValue(() => Math.min(vue.get(), melanger(1, MOMENTS.interface[0], partie(versBillets.get(), 0, 0.75))));
   const camera = useDerivedValue<Camera>(() => {
     let c = cadrer(position.get(), largeur, ex, ey);
     if (vol.get() < 1) c = voler(departDuVol.get(), cadrer(Math.round(position.get()), largeur, ex, ey), vol.get());
-    const e = entree.get();
+    const e = vue.get();
     if (e < 1) {
       const loin = vueEnsemble(largeur, hauteur);
       const t = doux(partie(e, MOMENTS.descente[0], MOMENTS.descente[1]));
@@ -79,7 +90,10 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
         ey: loin.ey + (c.ey - loin.ey) * t,
       };
     }
-    return reduit ? c : plonger(c, plongee.get(), horizon);
+    if (reduit) return c;
+    // La carte s'éloigne pendant que la poche monte.
+    if (versBillets.get() > 0) c = { ...c, k: c.k * (1 - 0.34 * sortieDouce(versBillets.get())) };
+    return plonger(c, plongee.get(), horizon);
   });
 
   useAnimatedReaction(
@@ -92,6 +106,25 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
   const arriver = (rang: number) => {
     const choisie = VILLES[rang];
     if (choisie) choisirVille(choisie);
+  };
+
+  /** Les deux boutons de l'en-tête, l'un sous l'autre, à droite. */
+  const accesTouche = (x: number, y: number) => {
+    'worklet';
+    if (x < largeur - 16 - ACCES.largeur) return -1;
+    const rang = Math.floor((y - marges.top - 8 + ACCES.ecart / 2) / (ACCES.hauteur + ACCES.ecart));
+    return rang === 0 || rang === 1 ? rang : -1;
+  };
+  const partirVers = (acces: number) => {
+    'worklet';
+    if (versBillets.get() > 0 || versCarnet.get() > 0 || entree.get() < 1 || sortie.get() > 0) return;
+    if (acces === 0) {
+      mener(versBillets, 1, DUREE.billets);
+      scheduleOnRN(ouvrirLesBillets);
+    } else {
+      mener(versCarnet, 1, DUREE.carnet);
+      scheduleOnRN(ouvrirLeCarnet);
+    }
   };
 
   const allerVers = (rang: number, vitesse: number) => {
@@ -148,6 +181,11 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
     onBegin: (e) => {
       'worklet';
       if (e.y > hautDesCartes) presse.set(withTiming(1, { duration: 70 }));
+      const acces = accesTouche(e.x, e.y);
+      if (acces >= 0) {
+        accesPresse.set(acces);
+        enfonce.set(withTiming(1, { duration: 60 }));
+      }
     },
     onDeactivate: (e) => {
       'worklet';
@@ -156,9 +194,15 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
         passerOuverture();
         return;
       }
+      if (versBillets.get() > 0 || versCarnet.get() > 0) return;
       onde.set({ x: e.x, y: e.y });
       ondeAvance.set(0);
       ondeAvance.set(withTiming(1, { duration: 620, reduceMotion: ReduceMotion.Never }));
+      const acces = accesTouche(e.x, e.y);
+      if (acces >= 0) {
+        partirVers(acces);
+        return;
+      }
       const centre = Math.round(position.get());
       let vise = -1;
       if (e.y > hautDesCartes) {
@@ -183,13 +227,14 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
     onFinalize: () => {
       'worklet';
       presse.set(withDelay(60, withTiming(0, { duration: 160 })));
+      enfonce.set(withDelay(60, withTiming(0, { duration: 160 })));
     },
   });
   const gestes = useCompetingGestures(glisser, toucher);
 
   const enTete = useAnimatedStyle(() => ({
-    opacity: partie(entree.get(), MOMENTS.interface[0], 1) * (1 - partie(plongee.get(), 0, 0.3)),
-    transform: [{ translateY: -30 * (1 - sortieDouce(partie(entree.get(), MOMENTS.interface[0], 1))) - 60 * partie(plongee.get(), 0, 0.4) }],
+    opacity: partie(presence.get(), MOMENTS.interface[0], 1) * (1 - partie(plongee.get(), 0, 0.3)),
+    transform: [{ translateY: -30 * (1 - sortieDouce(partie(presence.get(), MOMENTS.interface[0], 1))) - 60 * partie(plongee.get(), 0, 0.4) }],
   }));
   const titre = useAnimatedStyle(() => {
     const vient = sortieDouce(partie(entree.get(), MOMENTS.titre[0], MOMENTS.titre[1]));
@@ -207,16 +252,15 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
   return (
     <GestureDetector gesture={gestes}>
       <View style={styles.plein} pointerEvents={active ? 'auto' : 'none'} collapsable={false}>
-        <Toile largeur={largeur} hauteur={hauteur} haut={marges.top} hautDesCartes={hautDesCartes} camera={camera} position={position} entree={entree} plongee={plongee} onde={onde} ondeAvance={ondeAvance} />
+        <Toile largeur={largeur} hauteur={hauteur} haut={marges.top} hautDesCartes={hautDesCartes} camera={camera} position={position} entree={vue} plongee={plongee} onde={onde} ondeAvance={ondeAvance} />
 
         <Animated.View style={[styles.enTete, { top: marges.top + 8 }, enTete]}>
           <Text style={[textes.marque, styles.marque]} maxFontSizeMultiplier={1.2}>
             Grande Ourse
           </Text>
-          <View style={styles.billets} accessibilityRole="button" accessibilityState={{ disabled: true }}>
-            <Text style={[textes.etiquette, styles.billetsTexte]} maxFontSizeMultiplier={1.2}>
-              Mes billets
-            </Text>
+          <View style={styles.acces}>
+            <Acces rang={0} nom="Mes billets" presse={accesPresse} enfonce={enfonce} ouvrir={() => scheduleOnUI(partirVers, 0)} />
+            <Acces rang={1} nom="Le carnet" presse={accesPresse} enfonce={enfonce} ouvrir={() => scheduleOnUI(partirVers, 1)} />
           </View>
         </Animated.View>
 
@@ -238,7 +282,7 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
               largeur={largeurDeCarte}
               pas={pas}
               position={position}
-              entree={entree}
+              entree={presence}
               plongee={plongee}
               presse={presse}
               toucher={() => scheduleOnUI(activer, i)}
@@ -248,6 +292,18 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
         </View>
       </View>
     </GestureDetector>
+  );
+}
+
+/** Bouton de l'en-tête. Le geste de la carte le reçoit dans le fil d'affichage ; l'action sert aux lecteurs d'écran. */
+function Acces({ rang, nom, presse, enfonce, ouvrir }: { rang: number; nom: string; presse: SharedValue<number>; enfonce: SharedValue<number>; ouvrir: () => void }) {
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: 1 - (presse.get() === rang ? 0.1 * enfonce.get() : 0) }] }));
+  return (
+    <Animated.View style={[styles.bouton, style]} accessible accessibilityRole="button" accessibilityLabel={nom} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={ouvrir}>
+      <Text style={[textes.etiquette, styles.boutonTexte]} maxFontSizeMultiplier={1.15}>
+        {nom}
+      </Text>
+    </Animated.View>
   );
 }
 
@@ -268,7 +324,8 @@ interface ToileProps {
 /** Tout le dessin de la scène. Mémorisé : changer de ville ou d'étape ne réenregistre pas la toile. */
 const Toile = memo(function Toile({ largeur, hauteur, haut, hautDesCartes, camera, position, entree, plongee, onde, ondeAvance }: ToileProps) {
   const police = useFont(POLICE_DES_NOMS, 13);
-  const horloge = useHorloge();
+  const couverte = useDerivedValue(() => versBillets.get() >= 1 || versCarnet.get() >= 1);
+  const horloge = useHorloge(couverte);
   const epaisseurs = useEpaisseurs(camera);
   const vue = useDerivedValue(() => {
     const c = camera.get();
@@ -332,10 +389,11 @@ const Toile = memo(function Toile({ largeur, hauteur, haut, hautDesCartes, camer
 
 const styles = StyleSheet.create({
   plein: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
-  enTete: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  marque: { color: couleurs.creme },
-  billets: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 22, borderWidth: 1, borderColor: voile(couleurs.acier, 0.45), backgroundColor: voile(couleurs.nuit, 0.55), opacity: 0.7 },
-  billetsTexte: { color: couleurs.creme },
+  enTete: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+  marque: { color: couleurs.creme, marginTop: 5 },
+  acces: { gap: ACCES.ecart },
+  bouton: { width: ACCES.largeur, height: ACCES.hauteur, alignItems: 'center', justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: voile(couleurs.or, 0.65), backgroundColor: voile(couleurs.nuit, 0.72) },
+  boutonTexte: { color: couleurs.creme },
   titre: { position: 'absolute', left: 12, right: 12, alignItems: 'center' },
   grandTitre: { color: couleurs.creme, paddingHorizontal: 6, textAlign: 'center' },
   sousTitre: { color: couleurs.or, letterSpacing: 3, marginTop: 4 },

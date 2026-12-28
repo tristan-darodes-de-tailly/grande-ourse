@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
@@ -18,6 +19,7 @@ import { useParcours } from '@/etat/parcours';
 import { couleurs, voile } from '@/theme/couleurs';
 import { corps, corpsPourTenir, textes } from '@/theme/textes';
 
+import { versCarnet } from './commun/annexes';
 import type { Passage, ProprietesDeScene } from './contrat';
 import { echelleDeLaVille } from './destination/miseEnPage';
 import { calques, teinteDuCiel } from './voyage/ciel';
@@ -210,13 +212,22 @@ export function Voyage({ entree, active, largeur, hauteur, ville, reduit, reveni
   const bouton = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - rebond(partie(arrivee.get(), 0.55, 1), 1.6)) * 200 }] }));
   const voileFinal = useAnimatedStyle(() => ({ opacity: partie(store.get(), 0.82, 1) }));
 
-  /** Le store tombe sur la vitre, puis on repart de la carte. */
-  const finir = () => {
+  /** La carte se remonte dessous, déjà réduite à sa constellation : la page du carnet s'y pose sans qu'on voie la couture. */
+  const voirMonEtoile = () => {
+    recommencer();
+    router.push({ pathname: '/carnet', params: { nouvelle: ville } });
+  };
+  /** Le store tombe sur la vitre, puis on repart de la carte, ou du carnet où l'étoile gagnée va s'allumer. */
+  const finir = (carnet: boolean) => {
     'worklet';
     if (store.get() > 0) return;
     store.set(
       withTiming(1, { duration: 950, easing: Easing.linear, ...SANS_REDUCTION }, (fini) => {
-        if (fini) scheduleOnRN(recommencer);
+        if (!fini) return;
+        if (carnet) {
+          versCarnet.set(1);
+          scheduleOnRN(voirMonEtoile);
+        } else scheduleOnRN(recommencer);
       }),
     );
   };
@@ -287,10 +298,15 @@ export function Voyage({ entree, active, largeur, hauteur, ville, reduit, reveni
               Faites glisser l’heure pour traverser la nuit
             </Text>
           </Animated.View>
-          <Animated.View style={bouton} pointerEvents={arrive ? 'auto' : 'none'} accessibilityElementsHidden={!arrive} importantForAccessibility={arrive ? 'auto' : 'no-hide-descendants'}>
-            <Pressable style={styles.bouton} onPress={() => scheduleOnUI(finir)} accessibilityRole="button" accessibilityLabel="Revenir à la carte">
-              <Text style={[textes.bouton, styles.sombre]} maxFontSizeMultiplier={1.2}>
+          <Animated.View style={[styles.boutons, bouton]} pointerEvents={arrive ? 'auto' : 'none'} accessibilityElementsHidden={!arrive} importantForAccessibility={arrive ? 'auto' : 'no-hide-descendants'}>
+            <Pressable style={[styles.bouton, styles.second]} onPress={() => scheduleOnUI(finir, false)} accessibilityRole="button" accessibilityLabel="Revenir à la carte">
+              <Text style={[corps('texteFort', 15), styles.clair, styles.centre]} maxFontSizeMultiplier={1.15}>
                 Revenir à la carte
+              </Text>
+            </Pressable>
+            <Pressable style={styles.bouton} onPress={() => scheduleOnUI(finir, true)} accessibilityRole="button" accessibilityLabel="Voir mon étoile dans le carnet">
+              <Text style={[corps('texteFort', 15), styles.sombre, styles.centre]} maxFontSizeMultiplier={1.15}>
+                Voir mon étoile
               </Text>
             </Pressable>
           </Animated.View>
@@ -357,7 +373,9 @@ const styles = StyleSheet.create({
   horaire: { minHeight: 74, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 12 },
   place: { minHeight: 56, marginHorizontal: 20, justifyContent: 'center' },
   invite: { position: 'absolute', left: 0, right: 0 },
-  bouton: { minHeight: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: couleurs.or },
+  boutons: { flexDirection: 'row', gap: 10 },
+  second: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: voile(couleurs.creme, 0.6) },
+  bouton: { flex: 1, minHeight: 56, paddingHorizontal: 8, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: couleurs.or },
   bonjour: { position: 'absolute', left: 0, right: 0, top: 26, alignItems: 'center' },
   lettres: { flexDirection: 'row' },
   lettre: { color: couleurs.nuit, paddingHorizontal: 5, marginHorizontal: -5 },
