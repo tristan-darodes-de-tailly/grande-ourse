@@ -21,6 +21,9 @@
 //   node scripts/appareil.mjs arreter                   arrête ce que `demarrer` a lancé
 //
 // Les coordonnées sont en points d'affichage (ceux des styles React Native) : l'écran fait 411 × 914.
+//
+// Pour travailler à deux en même temps, chacun dans sa copie du projet, le second prend l'autre appareil :
+//   APPAREIL=demo_pixel_2 SERIE=emulator-5556 PORT_METRO=8091 node scripts/appareil.mjs demarrer
 
 import { execFileSync, spawn } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -33,13 +36,16 @@ const sdk = process.env.ANDROID_HOME ?? join(homedir(), 'Android', 'Sdk');
 const adb = join(sdk, 'platform-tools', 'adb');
 const emulateur = join(sdk, 'emulator', 'emulator');
 const APPAREIL = process.env.APPAREIL ?? 'demo_pixel';
+const SERIE = process.env.SERIE ?? 'emulator-5554';
 const PORT = Number(process.env.PORT_METRO ?? 8090);
 const EXPO_GO = 'host.exp.exponent';
 const etat = join(racine, '.expo', 'appareil');
 const journalServeur = join(etat, 'serveur.log');
 const journalAppareil = join(etat, 'appareil.log');
 const repere = join(etat, 'repere.json');
-const environnement = { ...process.env, ANDROID_HOME: sdk, ANDROID_SDK_ROOT: sdk, EXPO_NO_TELEMETRY: '1', BROWSER: 'none', NODE_OPTIONS: '--max-old-space-size=6144' };
+// `adb` lit lui-même ANDROID_SERIAL : toutes les commandes visent cet appareil, et lui seul.
+process.env.ANDROID_SERIAL = SERIE;
+const environnement = { ...process.env, ANDROID_HOME: sdk, ANDROID_SDK_ROOT: sdk, EXPO_NO_TELEMETRY: '1', BROWSER: 'none', NODE_OPTIONS: '--max-old-space-size=4096' };
 
 const sh = (commande, args, options = {}) => execFileSync(commande, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...options });
 const shell = (...args) => sh(adb, ['shell', ...args]);
@@ -53,7 +59,7 @@ const tente = (f, defaut = '') => {
 };
 
 function connecte() {
-  return /^emulator-\d+\s+device$/m.test(tente(() => sh(adb, ['devices'])));
+  return new RegExp(`^${SERIE}\\s+device$`, 'm').test(tente(() => sh(adb, ['devices'])));
 }
 function pret() {
   return connecte() && tente(() => shell('getprop', 'sys.boot_completed')).trim() === '1';
@@ -88,7 +94,7 @@ const px = (v) => String(Math.round(Number(v) * echelle()));
 async function demarrer() {
   if (!connecte()) {
     rmSync(journalAppareil, { force: true });
-    noterPid('appareil', detacher(emulateur, ['-avd', APPAREIL, '-no-window', '-gpu', 'host', '-no-audio', '-no-boot-anim', '-no-snapshot', '-no-metrics'], journalAppareil));
+    noterPid('appareil', detacher(emulateur, ['-avd', APPAREIL, '-port', SERIE.replace('emulator-', ''), '-no-window', '-gpu', 'host', '-no-audio', '-no-boot-anim', '-no-snapshot', '-no-metrics'], journalAppareil));
     console.log('appareil virtuel : démarrage…');
   }
   for (let i = 0; i < 90 && !pret(); i += 1) await dormir(2000);
@@ -112,7 +118,7 @@ function adresse(chemin = '') {
 }
 function ouvrir(chemin) {
   if (!tente(() => shell('pm', 'list', 'packages', EXPO_GO)).includes(EXPO_GO)) {
-    throw new Error("Expo Go n'est pas installé sur l'appareil virtuel : lancer une fois `npx expo start --port " + PORT + ' --android`.');
+    throw new Error("Expo Go n'est pas installé sur cet appareil virtuel : `adb -s " + SERIE + ' install <paquet Expo Go>`, ou lancer une fois `npx expo start --port ' + PORT + ' --android`.');
   }
   sh(adb, ['reverse', `tcp:${PORT}`, `tcp:${PORT}`]);
   // L'adresse passe entre apostrophes : sans elles, le shell de l'appareil couperait à la première esperluette.
