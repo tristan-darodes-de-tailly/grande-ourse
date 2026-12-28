@@ -10,6 +10,7 @@ export interface Astre {
   rang: number;
   ville: Ville;
   nuit: string;
+  billet: string;
 }
 
 /**
@@ -34,7 +35,7 @@ export function placerLesEtoiles(billets: readonly Billet[], aujourdhui: DateCiv
 /** L'étoile de la dernière réservation vers cette ville, ou null si aucune ne lui correspond. */
 export function etoileGagnee(astres: readonly Astre[], billets: readonly Billet[], ville: unknown): Astre | null {
   const dernier = billets.filter((b) => b.ville === ville).sort((a, b) => b.emisLe - a.emisLe)[0];
-  return astres.find((a) => a.ville === dernier?.ville && a.nuit === dernier.nuit) ?? null;
+  return astres.find((a) => a.billet === dernier?.numero) ?? null;
 }
 
 /** Pour chaque trait de la constellation, vrai si ses deux étoiles sont allumées. */

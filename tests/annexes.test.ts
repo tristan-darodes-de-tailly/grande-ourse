@@ -9,7 +9,7 @@ import { etoileGagnee, liensAllumes, placerLesEtoiles } from '@/scenes/carnet/pl
 
 const aujourdhui = { annee: 2026, mois: 12, jour: 28 };
 const demonstration = billetsDeDemonstration(aujourdhui);
-const billet = (nuit: string, ville: Billet['ville'], emisLe = 2_000_000_000_000): Billet => ({ ...(demonstration[0] as Billet), ville, nuit, emisLe });
+const billet = (nuit: string, ville: Billet['ville'], emisLe = 2_000_000_000_000): Billet => ({ ...(demonstration[0] as Billet), numero: `${ville}-${nuit}-${emisLe}`, ville, nuit, emisLe });
 const nomDe = (rang: number) => CONSTELLATION[rang]?.ville;
 
 describe('étoiles du carnet', () => {
@@ -38,6 +38,15 @@ describe('étoiles du carnet', () => {
     expect(etoileGagnee(astres, billets, 'vienne')?.nuit).toBe('2027-01-09');
     expect(etoileGagnee(astres, billets, 'rome')).toBeNull();
     expect(etoileGagnee(astres, billets, undefined)).toBeNull();
+  });
+
+  it('montre l’étoile gagnée quand la nuit est déjà prise, et quand la constellation est pleine', () => {
+    const memeNuit = [billet('2027-01-08', 'rome', 2), billet('2027-01-08', 'vienne', 1), ...demonstration];
+    expect(etoileGagnee(placerLesEtoiles(memeNuit, aujourdhui), memeNuit, 'rome')?.ville).toBe('rome');
+    const pleine = [billet('2026-12-29', 'rome', 2_000_000_000_009), ...Array.from({ length: 7 }, (_, i) => billet(`2027-01-0${i + 1}`, 'vienne', 2_000_000_000_000 + i))];
+    const astres = placerLesEtoiles(pleine, aujourdhui);
+    expect(astres).toHaveLength(7);
+    expect(etoileGagnee(astres, pleine, 'rome')?.nuit).toBe('2026-12-29');
   });
 });
 
