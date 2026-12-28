@@ -11,6 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { preparerLaCarte } from '@/dessin/fondDeCarte';
 import { couleurs } from '@/theme/couleurs';
+import { Cadre } from '@/web/Cadre';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -36,12 +37,14 @@ export default function Racine() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: couleurs.nuit }}>
       <SafeAreaProvider>
         <StatusBar style="light" />
-        {pret ? (
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: couleurs.nuit } }}>
-            <Stack.Screen name="billets" options={ANNEXE} />
-            <Stack.Screen name="carnet" options={ANNEXE} />
-          </Stack>
-        ) : null}
+        <Cadre pret={pret}>
+          {pret ? (
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: couleurs.nuit } }}>
+              <Stack.Screen name="billets" options={ANNEXE} />
+              <Stack.Screen name="carnet" options={ANNEXE} />
+            </Stack>
+          ) : null}
+        </Cadre>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

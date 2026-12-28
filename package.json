@@ -52,7 +52,8 @@
     "lint": "expo lint",
     "types": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "ville": "vitest run --config scripts/rendu/vitest.config.mts"
+    "ville": "vitest run --config scripts/rendu/vitest.config.mts",
+    "icones": "node scripts/icones.mjs"
   },
   "private": true
 }

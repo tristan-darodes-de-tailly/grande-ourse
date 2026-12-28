@@ -10,6 +10,7 @@ export interface Astre {
   rang: number;
   ville: Ville;
   nuit: string;
+  billet: string;
 }
 
 /**
@@ -34,11 +35,23 @@ export function placerLesEtoiles(billets: readonly Billet[], aujourdhui: DateCiv
 /** L'étoile de la dernière réservation vers cette ville, ou null si aucune ne lui correspond. */
 export function etoileGagnee(astres: readonly Astre[], billets: readonly Billet[], ville: unknown): Astre | null {
   const dernier = billets.filter((b) => b.ville === ville).sort((a, b) => b.emisLe - a.emisLe)[0];
-  return astres.find((a) => a.ville === dernier?.ville && a.nuit === dernier.nuit) ?? null;
+  return astres.find((a) => a.billet === dernier?.numero) ?? null;
 }
 
 /** Pour chaque trait de la constellation, vrai si ses deux étoiles sont allumées. */
 export function liensAllumes(astres: readonly Astre[]): boolean[] {
   const rangs = new Set(astres.map((a) => a.rang));
   return LIENS.map(([a, b]) => rangs.has(a) && rangs.has(b));
+}
+
+export const SCEAU = 104;
+
+/**
+ * Haut du sceau « nuit offerte ». Le seul coin de ciel toujours libre est à gauche, entre l'en-tête et le nom posé
+ * au-dessus de la deuxième étoile : il s'y met au milieu, encoche comprise.
+ */
+export function hautDuSceau(largeur: number, hauteur: number, encoche: number): number {
+  const bas = hauteur * 0.36 + (CONSTELLATION[1]?.y ?? 0) * largeur * 0.76 - 45;
+  const haut = encoche + 56;
+  return haut + Math.max(0, (bas - haut - SCEAU) / 2);
 }

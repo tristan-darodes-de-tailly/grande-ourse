@@ -27,8 +27,12 @@ import { Poche } from './Poche';
 import { COUVERT, TrainQuiPasse } from './TrainQuiPasse';
 
 const SANS_REDUCTION = { reduceMotion: ReduceMotion.Never } as const;
-/** Au-delà, les billets les plus anciens restent au fond de la poche. */
-const MONTRES = 12;
+const { Never } = ReduceMotion;
+/**
+ * Autant que d'étoiles au carnet ; au-delà, les billets les plus anciens restent au fond de la poche. Chaque billet a sa toile :
+ * sur un écran à trois pixels par point, c'est 17 Mo, et un navigateur n'en garde que seize vivantes, les autres dessins compris.
+ */
+const MONTRES = 7;
 /** Les billets se montent un par un : chacun jaillit de la poche à son tour, et le passage ne se fige pas. */
 const POCHE = 40;
 const PREMIER_BILLET = 340;
@@ -38,7 +42,8 @@ const DUREE_DU_TRAIN = 2200;
 export function PileDeBillets({ largeur, hauteur }: { largeur: number; hauteur: number }) {
   const marges = useSafeAreaInsets();
   const tous = useBillets((b) => b.billets);
-  const billets = useMemo(() => tous.slice(0, MONTRES), [tous]);
+  // Le dernier pris est devant.
+  const billets = useMemo(() => [...tous].sort((a, b) => b.emisLe - a.emisLe).slice(0, MONTRES), [tous]);
   const nombre = billets.length;
   const d = useMemo(() => disposer(largeur, hauteur, marges.top, marges.bottom, nombre), [hauteur, largeur, marges.bottom, marges.top, nombre]);
 
@@ -77,7 +82,7 @@ export function PileDeBillets({ largeur, hauteur }: { largeur: number; hauteur: 
   /** Le verso et le train attendent hors de vue, montés d'avance : les créer au toucher figerait le geste. */
   const [reserve, setReserve] = useState(false);
   useEffect(() => {
-    poche.set(withDelay(POCHE, withTiming(1, { duration: 460, easing: Easing.out(Easing.back(1.3)), ...SANS_REDUCTION })));
+    poche.set(withDelay(POCHE, withTiming(1, { duration: 460, easing: Easing.out(Easing.back(1.3)), ...SANS_REDUCTION }), Never));
     const attente = setTimeout(() => setReserve(true), PREMIER_BILLET + CADENCE * MONTRES + 300);
     return () => clearTimeout(attente);
   }, [poche]);
@@ -98,17 +103,37 @@ export function PileDeBillets({ largeur, hauteur }: { largeur: number; hauteur: 
       tour.set(0);
       penche.set({ x: 0, y: 0 });
       sorti.set(withTiming(1, { duration: 620, easing: Easing.bezier(0.25, 0.6, 0.25, 1), ...SANS_REDUCTION }));
-      tour.set(withDelay(760, withTiming(1, { duration: 640, easing: Easing.inOut(Easing.cubic), ...SANS_REDUCTION })));
-      commandes.set(withDelay(700, withTiming(1, { duration: 420, easing: Easing.linear, ...SANS_REDUCTION })));
+      tour.set(withDelay(760, withTiming(1, { duration: 640, easing: Easing.inOut(Easing.cubic), ...SANS_REDUCTION }), Never));
+      commandes.set(withDelay(700, withTiming(1, { duration: 420, easing: Easing.linear, ...SANS_REDUCTION }), Never));
       balayage.set(0);
-      balayage.set(withDelay(1250, withTiming(1, { duration: 900, easing: Easing.inOut(Easing.quad), ...SANS_REDUCTION })));
+      balayage.set(withDelay(1250, withTiming(1, { duration: 900, easing: Easing.inOut(Easing.quad), ...SANS_REDUCTION }), Never));
       scheduleOnRN(montrer, rang);
       scheduleOnRN(vibrer, 'leger');
     },
     [balayage, choisi, commandes, depart, montrer, penche, sorti, tour],
   );
 
-  const activer = useCallback((rang: number) => scheduleOnUI(sortir, rang), [sortir]);
+  const retourner = useCallback(
+    (sens: number) => {
+      'worklet';
+      tour.set(withTiming(Math.round(tour.get()) + sens, { duration: 640, easing: Easing.inOut(Easing.cubic), ...SANS_REDUCTION }));
+      balayage.set(0);
+      balayage.set(withDelay(380, withTiming(1, { duration: 900, easing: Easing.inOut(Easing.quad), ...SANS_REDUCTION }), Never));
+      scheduleOnRN(vibrer, 'leger');
+    },
+    [balayage, tour],
+  );
+
+  /** Pour un lecteur d'écran ou un clavier, qui active un billet sans le toucher. */
+  const activer = useCallback(
+    (rang: number) =>
+      scheduleOnUI(() => {
+        'worklet';
+        if (choisi.get() !== rang) sortir(rang);
+        else if (sorti.get() > 0.95 && !depart.get()) retourner(1);
+      }),
+    [choisi, depart, retourner, sorti, sortir],
+  );
 
   /** Le billet se remet de face, replonge dans la pile, et la pile se referme sur lui. */
   const ranger = () => {
@@ -124,9 +149,12 @@ export function PileDeBillets({ largeur, hauteur }: { largeur: number; hauteur: 
         withTiming(0, { duration: 560, easing: Easing.inOut(Easing.cubic), ...SANS_REDUCTION }, (fini) => {
           if (!fini) return;
           choisi.set(-1);
-          ecart.set(withSequence(withTiming(0.8, { duration: 110, ...SANS_REDUCTION }), withSpring(1, { mass: 1, stiffness: 220, damping: 9, ...SANS_REDUCTION })));
+          // Les boutons n'ont plus de billet : invisibles, ils ne doivent plus rien recevoir.
+          scheduleOnRN(setBillet, null);
+          ecart.set(withSequence(Never, withTiming(0.8, { duration: 110, ...SANS_REDUCTION }), withSpring(1, { mass: 1, stiffness: 220, damping: 9, ...SANS_REDUCTION })));
           scheduleOnRN(vibrer, 'leger');
         }),
+        Never,
       ),
     );
   };
@@ -157,7 +185,7 @@ export function PileDeBillets({ largeur, hauteur }: { largeur: number; hauteur: 
       if (choisi.get() >= 0) {
         // Lâché, le reflet finit de traverser le billet et disparaît.
         balayage.set(1);
-        prise.set(withDelay(260, withTiming(0, { duration: 700, easing: Easing.inOut(Easing.quad), ...SANS_REDUCTION })));
+        prise.set(withDelay(260, withTiming(0, { duration: 700, easing: Easing.inOut(Easing.quad), ...SANS_REDUCTION }), Never));
         // Poussé franchement vers la poche, le billet s'y range.
         if (e.translationY > 170 && e.velocityY > 200) ranger();
         else penche.set(withSpring({ x: 0, y: 0 }, { mass: 1, stiffness: 130, damping: 8, ...SANS_REDUCTION }));
@@ -183,11 +211,7 @@ export function PileDeBillets({ largeur, hauteur }: { largeur: number; hauteur: 
         return;
       }
       // Il tourne du côté où on le touche.
-      const sens = e.x < largeur / 2 ? -1 : 1;
-      tour.set(withTiming(Math.round(tour.get()) + sens, { duration: 640, easing: Easing.inOut(Easing.cubic), ...SANS_REDUCTION }));
-      balayage.set(0);
-      balayage.set(withDelay(380, withTiming(1, { duration: 900, easing: Easing.inOut(Easing.quad), ...SANS_REDUCTION })));
-      scheduleOnRN(vibrer, 'leger');
+      retourner(e.x < largeur / 2 ? -1 : 1);
     },
   });
   const gestes = useCompetingGestures(glisser, toucher);
@@ -207,6 +231,7 @@ export function PileDeBillets({ largeur, hauteur }: { largeur: number; hauteur: 
         withTiming(0, { duration: 320, easing: Easing.in(Easing.quad), ...SANS_REDUCTION }, (fini) => {
           if (fini) scheduleOnRN(carnet ? auCarnet : fermer);
         }),
+        Never,
       ),
     );
   };
@@ -223,9 +248,14 @@ export function PileDeBillets({ largeur, hauteur }: { largeur: number; hauteur: 
   const partir = () => {
     if (billet) router.dismissTo({ pathname: '/', params: { etape: 'voyage', ville: billet.ville, nuit: billet.nuit } });
   };
+  // Un bouton qui n'est pas encore là, ou qui s'en va, ne répond pas.
+  const rangerAuBouton = () => {
+    'worklet';
+    if (commandes.get() > 0.5) ranger();
+  };
   const suivre = () => {
     'worklet';
-    if (depart.get()) return;
+    if (depart.get() || commandes.get() < 0.5) return;
     depart.set(true);
     train.set(
       withTiming(1, { duration: DUREE_DU_TRAIN, easing: Easing.linear, ...SANS_REDUCTION }, (fini) => {
@@ -264,6 +294,7 @@ export function PileDeBillets({ largeur, hauteur }: { largeur: number; hauteur: 
   const boutons = useAnimatedStyle(() => ({ opacity: borner(commandes.get() * 2), transform: [{ translateY: 70 * (1 - rebond(commandes.get(), 1.6)) }] }));
 
   const aVenir = billet !== null && estAVenir(billet, aujourdhui());
+  const unTrainAttend = billets.some((b) => estAVenir(b, aujourdhui()));
   // Le paysage du voyage se dessine pendant qu'on regarde son billet : le train ne ralentira pas en passant.
   useEffect(() => {
     if (!aVenir) return;
@@ -281,7 +312,7 @@ export function PileDeBillets({ largeur, hauteur }: { largeur: number; hauteur: 
             {Array.from({ length: nombre }, (_, i) => nombre - 1 - i).map((rang) => {
               const b = billets[rang];
               if (!b || rang >= montes) return null;
-              return <BilletDeLaPile key={b.numero} billet={b} rang={rang} mouvements={mouvements} disposition={d} entier={rang < entiers} sortir={activer} />;
+              return <BilletDeLaPile key={b.numero} billet={b} rang={rang} mouvements={mouvements} disposition={d} entier={rang < entiers} activer={activer} />;
             })}
             <Animated.View style={[styles.billet, dessus]} pointerEvents="none" accessibilityElementsHidden={billet === null} importantForAccessibility={billet === null ? 'no-hide-descendants' : 'auto'}>
               {reserve ? (
@@ -296,23 +327,27 @@ export function PileDeBillets({ largeur, hauteur }: { largeur: number; hauteur: 
           </View>
         </GestureDetector>
 
-        <Animated.View style={[styles.boutons, { top: d.boutonsY, left: d.x, width: d.largeurBillet }, boutons]} pointerEvents={billet ? 'box-none' : 'none'}>
-          <Pressable style={[styles.bouton, styles.second]} onPress={() => scheduleOnUI(ranger)} accessibilityRole="button" accessibilityLabel="Ranger le billet">
-            <Text style={[corps('texteFort', 15), styles.creme]} maxFontSizeMultiplier={1.15}>
-              Ranger
-            </Text>
-          </Pressable>
-          {aVenir ? (
-            <Pressable style={[styles.bouton, styles.premier]} onPress={() => scheduleOnUI(suivre)} accessibilityRole="button" accessibilityLabel="Suivre mon train">
-              <Text style={[corps('texteFort', 15), styles.encre]} maxFontSizeMultiplier={1.15}>
-                Suivre mon train
+        {billet === null ? null : (
+          <Animated.View style={[styles.boutons, { top: d.boutonsY, left: d.x, width: d.largeurBillet }, boutons]} pointerEvents="box-none">
+            <Pressable style={[styles.bouton, styles.second]} onPress={() => scheduleOnUI(rangerAuBouton)} accessibilityRole="button" accessibilityLabel="Ranger le billet">
+              <Text style={[corps('texteFort', 15), styles.creme]} maxFontSizeMultiplier={1.15}>
+                Ranger
               </Text>
             </Pressable>
-          ) : null}
-        </Animated.View>
+            {aVenir ? (
+              <Pressable style={[styles.bouton, styles.premier]} onPress={() => scheduleOnUI(suivre)} accessibilityRole="button" accessibilityLabel="Suivre mon train">
+                <Text style={[corps('texteFort', 15), styles.encre]} maxFontSizeMultiplier={1.15}>
+                  Suivre mon train
+                </Text>
+              </Pressable>
+            ) : null}
+          </Animated.View>
+        )}
 
         <Animated.View style={[styles.poche, { height: hauteur - d.poche + 60 }, devant]} pointerEvents="box-none">
-          <Poche largeur={largeur} hauteur={hauteur - d.poche + 60} />
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <Poche largeur={largeur} hauteur={hauteur - d.poche + 60} />
+          </View>
           <Pressable style={styles.etiquette} onPress={() => scheduleOnUI(quitter, true)} accessibilityRole="button" accessibilityLabel={`Ouvrir le carnet, ${etoiles} étoiles sur 7`}>
             <Text style={[textes.sousTitre, styles.encre]} maxFontSizeMultiplier={1.15}>
               Le carnet
@@ -332,7 +367,12 @@ export function PileDeBillets({ largeur, hauteur }: { largeur: number; hauteur: 
           </Text>
         </Animated.View>
       </Animated.View>
-      {reserve ? <TrainQuiPasse largeur={largeur} hauteur={hauteur} passage={train} /> : null}
+      {reserve && unTrainAttend ? (
+        // Sur le web, une toile prend les touchers même quand on lui dit de les laisser : c'est la vue autour qui les laisse passer.
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <TrainQuiPasse largeur={largeur} hauteur={hauteur} passage={train} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -350,8 +390,8 @@ const styles = StyleSheet.create({
   rond: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: voile(couleurs.nuit, 0.5), borderWidth: 1, borderColor: voile(couleurs.acier, 0.5) },
   chevron: { width: 12, height: 12, marginLeft: 5, borderLeftWidth: 2.4, borderBottomWidth: 2.4, borderColor: couleurs.creme, transform: [{ rotate: '45deg' }] },
   boutons: { position: 'absolute', flexDirection: 'row', gap: 10 },
-  bouton: { minHeight: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, flex: 1 },
-  premier: { backgroundColor: couleurs.or, flex: 1.7 },
+  bouton: { minHeight: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 9, flex: 1 },
+  premier: { backgroundColor: couleurs.or, flex: 2.1 },
   second: { borderWidth: 1.5, borderColor: voile(couleurs.creme, 0.6) },
   creme: { color: couleurs.creme },
   encre: { color: couleurs.encre },

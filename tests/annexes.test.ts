@@ -5,11 +5,11 @@ import { billetsDeDemonstration, type Billet } from '@/domaine/billets';
 import { euros } from '@/domaine/tarifs';
 import { billetTouche, disposer, hauteurDansLaPile, poser } from '@/scenes/billets/miseEnPage';
 import { CONSTELLATION } from '@/scenes/carte/constellation';
-import { etoileGagnee, liensAllumes, placerLesEtoiles } from '@/scenes/carnet/placement';
+import { etoileGagnee, hautDuSceau, liensAllumes, placerLesEtoiles, SCEAU } from '@/scenes/carnet/placement';
 
 const aujourdhui = { annee: 2026, mois: 12, jour: 28 };
 const demonstration = billetsDeDemonstration(aujourdhui);
-const billet = (nuit: string, ville: Billet['ville'], emisLe = 2_000_000_000_000): Billet => ({ ...(demonstration[0] as Billet), ville, nuit, emisLe });
+const billet = (nuit: string, ville: Billet['ville'], emisLe = 2_000_000_000_000): Billet => ({ ...(demonstration[0] as Billet), numero: `${ville}-${nuit}-${emisLe}`, ville, nuit, emisLe });
 const nomDe = (rang: number) => CONSTELLATION[rang]?.ville;
 
 describe('étoiles du carnet', () => {
@@ -39,10 +39,35 @@ describe('étoiles du carnet', () => {
     expect(etoileGagnee(astres, billets, 'rome')).toBeNull();
     expect(etoileGagnee(astres, billets, undefined)).toBeNull();
   });
+
+  it('montre l’étoile gagnée quand la nuit est déjà prise, et quand la constellation est pleine', () => {
+    const memeNuit = [billet('2027-01-08', 'rome', 2), billet('2027-01-08', 'vienne', 1), ...demonstration];
+    expect(etoileGagnee(placerLesEtoiles(memeNuit, aujourdhui), memeNuit, 'rome')?.ville).toBe('rome');
+    const pleine = [billet('2026-12-29', 'rome', 2_000_000_000_009), ...Array.from({ length: 7 }, (_, i) => billet(`2027-01-0${i + 1}`, 'vienne', 2_000_000_000_000 + i))];
+    const astres = placerLesEtoiles(pleine, aujourdhui);
+    expect(astres).toHaveLength(7);
+    expect(etoileGagnee(astres, pleine, 'rome')?.nuit).toBe('2026-12-29');
+  });
+});
+
+const ecrans = [[320, 640], [360, 740], [390, 844], [411, 914], [430, 932]] as const;
+
+describe('sceau de la nuit offerte', () => {
+  it.each(ecrans)('ne recouvre aucun nom de ville sur un écran de %i × %i', (l, h) => {
+    const encoche = h > 800 ? 59 : 20;
+    const haut = hautDuSceau(l, h, encoche);
+    expect(haut).toBeGreaterThanOrEqual(encoche + 52);
+    const [gauche, droite] = [22, 22 + SCEAU];
+    CONSTELLATION.forEach((e, i) => {
+      // Un nom fait au plus 90 points de large ; il monte à 41 points au-dessus de son étoile, sauf celui de la troisième, écrit dessous.
+      const x = l * 0.12 + e.x * l * 0.76;
+      const sommet = h * 0.36 + e.y * l * 0.76 - (i === 2 ? 18 : 41);
+      if (x - 45 < droite && x + 45 > gauche) expect(haut + SCEAU, `étoile ${i}`).toBeLessThanOrEqual(sommet);
+    });
+  });
 });
 
 describe('pile de billets', () => {
-  const ecrans = [[320, 640], [360, 740], [390, 844], [411, 914], [430, 932]] as const;
 
   it.each(ecrans)('tient sur un écran de %i × %i', (l, h) => {
     const d = disposer(l, h, 47, 24, 3);

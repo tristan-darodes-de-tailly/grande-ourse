@@ -23,7 +23,7 @@ export function APropos({ bas, propos, fermer }: { bas: number; propos: SharedVa
   );
   const feuille = useAnimatedStyle(() => ({ transform: [{ translateY: `${108 * (1 - propos.get())}%` }, { rotate: `${5 * (1 - propos.get())}deg` }] }));
   return (
-    <Animated.View style={[styles.feuille, { paddingBottom: bas + 58 }, feuille]} pointerEvents={ouvert ? 'auto' : 'none'} accessibilityElementsHidden={!ouvert} importantForAccessibility={ouvert ? 'auto' : 'no-hide-descendants'}>
+    <Animated.View style={[styles.feuille, { paddingBottom: bas + 58 }, feuille]} pointerEvents={ouvert ? 'auto' : 'none'} aria-hidden={!ouvert} accessibilityElementsHidden={!ouvert} importantForAccessibility={ouvert ? 'auto' : 'no-hide-descendants'}>
       <Text style={[textes.marque, styles.encre]} maxFontSizeMultiplier={1.2} accessibilityRole="header">
         À propos
       </Text>
@@ -33,7 +33,7 @@ export function APropos({ bas, propos, fermer }: { bas: number; propos: SharedVa
           {p}
         </Text>
       ))}
-      <Pressable style={styles.bouton} onPress={fermer} accessibilityRole="button">
+      <Pressable style={styles.bouton} onPress={fermer} disabled={!ouvert} accessibilityRole="button">
         <Text style={[textes.bouton, styles.creme]} maxFontSizeMultiplier={1.2}>
           Fermer
         </Text>
