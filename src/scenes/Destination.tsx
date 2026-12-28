@@ -52,7 +52,7 @@ export function Destination({ entree, active, largeur, hauteur, ville, reduit, c
 
   const glisser = usePanGesture({
     enabled: active,
-    minDistance: 6,
+    minDistance: 10,
     onActivate: () => {
       'worklet';
       sens.set(0);
@@ -109,39 +109,42 @@ export function Destination({ entree, active, largeur, hauteur, ville, reduit, c
   const hautDeLune = Math.max(basDuNom(marges.top, tailleDuNom(largeur, destination.nom)) + 34, horizon - 300 * echelle);
 
   return (
-    <GestureDetector gesture={gestes}>
-      <View style={styles.plein} pointerEvents={active ? 'auto' : 'none'} collapsable={false}>
-        <Toile ville={ville} largeur={largeur} hauteur={hauteur} horizon={horizon} course={course} hautDeLune={hautDeLune} reduit={reduit} entree={entree} doigt={doigt} fiche={fiche} pointFilant={pointFilant} etoileFilante={etoileFilante} />
+    <View style={styles.plein} pointerEvents={active ? 'auto' : 'none'} collapsable={false}>
+      <GestureDetector gesture={gestes}>
+        <View style={StyleSheet.absoluteFill} collapsable={false}>
+          <Toile ville={ville} largeur={largeur} hauteur={hauteur} horizon={horizon} course={course} hautDeLune={hautDeLune} reduit={reduit} entree={entree} doigt={doigt} fiche={fiche} pointFilant={pointFilant} etoileFilante={etoileFilante} />
 
-        <NomDeVille nom={destination.nom} pays={destination.pays} largeur={largeur} haut={marges.top} entree={entree} doigt={doigt} fiche={fiche} />
+          <NomDeVille nom={destination.nom} pays={destination.pays} largeur={largeur} haut={marges.top} entree={entree} doigt={doigt} fiche={fiche} />
 
-        <Fiche
-          destination={destination}
-          haut={hautDeFiche}
-          course={course}
-          entree={entree}
-          fiche={fiche}
-          serree={hauteur < ECRAN_COURT}
-          basculer={() => poserFiche(fiche.get() < 0.5)}
-          mesurerHaut={mesurerHaut}
-          mesurerBas={mesurerBas}
-        />
+          <Fiche
+            destination={destination}
+            haut={hautDeFiche}
+            course={course}
+            entree={entree}
+            fiche={fiche}
+            serree={hauteur < ECRAN_COURT}
+            basculer={() => poserFiche(fiche.get() < 0.5)}
+            mesurerHaut={mesurerHaut}
+            mesurerBas={mesurerBas}
+          />
+        </View>
+      </GestureDetector>
 
-        <Animated.View style={[styles.zoneDuBouton, { paddingBottom: marges.bottom + 14 }, bouton]}>
-          <Pressable style={styles.bouton} onPress={() => scheduleOnUI(continuer)} accessibilityRole="button" accessibilityLabel="Choisir ma nuit">
-            <Text style={[textes.bouton, styles.boutonTexte]} maxFontSizeMultiplier={1.2}>
-              Choisir ma nuit
-            </Text>
-          </Pressable>
-        </Animated.View>
+      {/* Hors du détecteur : un doigt qui dérive un peu sur un bouton l'appuie quand même. */}
+      <Animated.View style={[styles.zoneDuBouton, { paddingBottom: marges.bottom + 14 }, bouton]}>
+        <Pressable style={styles.bouton} onPress={() => scheduleOnUI(continuer)} accessibilityRole="button" accessibilityLabel="Choisir ma nuit">
+          <Text style={[textes.bouton, styles.boutonTexte]} maxFontSizeMultiplier={1.2}>
+            Choisir ma nuit
+          </Text>
+        </Pressable>
+      </Animated.View>
 
-        <Animated.View style={[styles.retour, { top: marges.top + 6 }, retour]}>
-          <Pressable onPress={revenir} accessibilityRole="button" accessibilityLabel="Revenir à la carte" style={styles.rond}>
-            <View style={styles.chevron} />
-          </Pressable>
-        </Animated.View>
-      </View>
-    </GestureDetector>
+      <Animated.View style={[styles.retour, { top: marges.top + 6 }, retour]}>
+        <Pressable onPress={revenir} accessibilityRole="button" accessibilityLabel="Revenir à la carte" style={styles.rond}>
+          <View style={styles.chevron} />
+        </Pressable>
+      </Animated.View>
+    </View>
   );
 }
 

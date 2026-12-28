@@ -225,64 +225,67 @@ export function Compostage({ entree, sortie, active, largeur, hauteur, reduit, c
   const commun = { largeur, largeurBillet, fente, comptoir, place, morsure, approche };
 
   return (
-    <GestureDetector gesture={gestes}>
-      <Animated.View style={[styles.plein, voileDuFond]} pointerEvents={active ? 'auto' : 'none'} collapsable={false}>
-        <Quai largeur={largeur} hauteur={hauteur} haut={marges.top} bas={marges.bottom} descente={descente} sortie={sortie} apres={apres} reduit={reduit} />
-        {monte < 1 ? null : <Capot {...commun} />}
+    <Animated.View style={[styles.plein, voileDuFond]} pointerEvents={active ? 'auto' : 'none'} collapsable={false}>
+      <GestureDetector gesture={gestes}>
+        <View style={StyleSheet.absoluteFill} collapsable={false}>
+          <Quai largeur={largeur} hauteur={hauteur} haut={marges.top} bas={marges.bottom} descente={descente} sortie={sortie} apres={apres} reduit={reduit} />
+          {monte < 1 ? null : <Capot {...commun} />}
 
-        <View style={[styles.passe, { top: imprimante, height: decoupe ? fente - imprimante : hauteur }, !decoupe && styles.visible]} pointerEvents="none">
-          <Animated.View
-            style={[{ position: 'absolute', left: (largeur - largeurBillet) / 2, top: repos - imprimante }, papier]}
-            accessibilityActions={composte ? [] : [{ name: 'activate', label: 'Composter' }]}
-            onAccessibilityAction={() => scheduleOnUI(composter)}
-          >
-            {monte < 3 ? null : <BilletImprime billet={billet} largeur={largeurBillet} composte={composte} frappe={frappe} />}
+          <View style={[styles.passe, { top: imprimante, height: decoupe ? fente - imprimante : hauteur }, !decoupe && styles.visible]} pointerEvents="none">
+            <Animated.View
+              style={[{ position: 'absolute', left: (largeur - largeurBillet) / 2, top: repos - imprimante }, papier]}
+              accessibilityActions={composte ? [] : [{ name: 'activate', label: 'Composter' }]}
+              onAccessibilityAction={() => scheduleOnUI(composter)}
+            >
+              {monte < 3 ? null : <BilletImprime billet={billet} largeur={largeurBillet} composte={composte} frappe={frappe} />}
+            </Animated.View>
+          </View>
+
+          {monte < 4 ? null : <Fleches fente={fente} vide={vide} entree={entree} approche={approche} apres={apres} morsure={morsure} horloge={horloge} />}
+          {monte < 2 ? null : <Machine {...commun} date={date} valide={frappe} />}
+          {monte < 4 ? null : <Eclats x={largeur / 2} y={fente} envergure={largeurBillet} envol={envol} />}
+
+          <Animated.View style={[styles.range, { top: comptoir - 46 }, range]} pointerEvents="none">
+            <Text style={[textes.sousTitre, styles.creme]} maxFontSizeMultiplier={1.2}>
+              Bonne nuit à bord
+            </Text>
           </Animated.View>
         </View>
+      </GestureDetector>
 
-        {monte < 4 ? null : <Fleches fente={fente} vide={vide} entree={entree} approche={approche} apres={apres} morsure={morsure} horloge={horloge} />}
-        {monte < 2 ? null : <Machine {...commun} date={date} valide={frappe} />}
-        {monte < 4 ? null : <Eclats x={largeur / 2} y={fente} envergure={largeurBillet} envol={envol} />}
-
-        <Animated.View style={[styles.range, { top: comptoir - 46 }, range]} pointerEvents="none">
-          <Text style={[textes.sousTitre, styles.creme]} maxFontSizeMultiplier={1.2}>
-            Bonne nuit à bord
-          </Text>
-        </Animated.View>
-
-        <Animated.View style={[styles.comptoir, { top: comptoir, paddingBottom: marges.bottom + 10 }, plateau]}>
-          <View style={styles.place}>
-            <Animated.View style={[styles.consigne, consigne]} pointerEvents="none">
-              <Text style={[textes.bouton, styles.creme, styles.centre]} maxFontSizeMultiplier={1.2}>
-                Tirez le billet jusque dans la fente
-              </Text>
-            </Animated.View>
-            <Animated.View style={bouton} pointerEvents={composte ? 'auto' : 'none'}>
-              <Pressable style={styles.bouton} onPress={() => scheduleOnUI(continuer)} accessibilityRole="button" accessibilityLabel="Suivre mon train" accessibilityElementsHidden={!composte} importantForAccessibility={composte ? 'auto' : 'no-hide-descendants'}>
-                <Text style={[textes.bouton, styles.nuit]} maxFontSizeMultiplier={1.2}>
-                  Suivre mon train
-                </Text>
-              </Pressable>
-            </Animated.View>
-          </View>
-          <Text style={[textes.petit, styles.mention]} maxFontSizeMultiplier={1.15}>
-            Paiement simulé : démonstration, aucune carte demandée
-          </Text>
-        </Animated.View>
-
-        <Animated.View style={[styles.imprimante, { height: imprimante }, cadre]} pointerEvents="box-none">
-          <View style={[styles.tete, { top: marges.top + 6 }]} pointerEvents="box-none">
-            <Pressable onPress={revenir} accessibilityRole="button" accessibilityLabel={composte ? 'Revenir à la carte' : 'Revenir à la cabine'} style={styles.rond}>
-              <View style={styles.chevron} />
-            </Pressable>
-            <Text style={[textes.sousTitre, styles.creme]} maxFontSizeMultiplier={1.2} accessibilityRole="header">
-              {composte ? 'Votre billet est validé' : 'Votre billet'}
+      {/* Hors du détecteur : un doigt qui dérive un peu sur un bouton l'appuie quand même. Le reste du comptoir laisse passer le geste. */}
+      <Animated.View style={[styles.comptoir, { top: comptoir, paddingBottom: marges.bottom + 10 }, plateau]} pointerEvents="box-none">
+        <View style={styles.place} pointerEvents="box-none">
+          <Animated.View style={[styles.consigne, consigne]} pointerEvents="none">
+            <Text style={[textes.bouton, styles.creme, styles.centre]} maxFontSizeMultiplier={1.2}>
+              Tirez le billet jusque dans la fente
             </Text>
-          </View>
-          <View style={styles.levre} />
-        </Animated.View>
+          </Animated.View>
+          <Animated.View style={bouton} pointerEvents={composte ? 'auto' : 'none'}>
+            <Pressable style={styles.bouton} onPress={() => scheduleOnUI(continuer)} accessibilityRole="button" accessibilityLabel="Suivre mon train" accessibilityElementsHidden={!composte} importantForAccessibility={composte ? 'auto' : 'no-hide-descendants'}>
+              <Text style={[textes.bouton, styles.nuit]} maxFontSizeMultiplier={1.2}>
+                Suivre mon train
+              </Text>
+            </Pressable>
+          </Animated.View>
+        </View>
+        <Text style={[textes.petit, styles.mention]} pointerEvents="none" maxFontSizeMultiplier={1.15}>
+          Paiement simulé : démonstration, aucune carte demandée
+        </Text>
       </Animated.View>
-    </GestureDetector>
+
+      <Animated.View style={[styles.imprimante, { height: imprimante }, cadre]} pointerEvents="box-none">
+        <View style={[styles.tete, { top: marges.top + 6 }]} pointerEvents="box-none">
+          <Pressable onPress={revenir} accessibilityRole="button" accessibilityLabel={composte ? 'Revenir à la carte' : 'Revenir à la cabine'} style={styles.rond}>
+            <View style={styles.chevron} />
+          </Pressable>
+          <Text style={[textes.sousTitre, styles.creme]} maxFontSizeMultiplier={1.2} accessibilityRole="header">
+            {composte ? 'Votre billet est validé' : 'Votre billet'}
+          </Text>
+        </View>
+        <View style={styles.levre} />
+      </Animated.View>
+    </Animated.View>
   );
 }
 
