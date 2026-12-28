@@ -19,6 +19,8 @@ interface Props {
   composte: boolean;
   /** Frappe du tampon, de 0 (encore en l'air) à 1 (posé). Absente, le tampon est posé. */
   frappe?: SharedValue<number>;
+  /** Faux : le papier, le bandeau et le trajet seulement, vite montés, pour un billet dont le reste est encore caché. */
+  entier?: boolean;
 }
 
 /** Marge de la toile autour du papier : l'ombre portée y déborde. */
@@ -28,10 +30,10 @@ const MARGE = 8;
  * Le recto d'un billet : le trajet, la place, le total, et la souche avec son code. Il ne sait rien de la scène qui le montre ;
  * on le déplace, l'incline ou le retourne en l'enveloppant dans une vue animée.
  */
-export const BilletImprime = memo(function BilletImprime({ billet, largeur, composte, frappe }: Props) {
+export const BilletImprime = memo(function BilletImprime({ billet, largeur, composte, frappe, entier = true }: Props) {
   const k = largeur / GABARIT.largeur;
   const texte = useMemo(() => imprimer(billet), [billet]);
-  const code = useMemo(() => casesDuCode(texteDuCode(billet)), [billet]);
+  const code = useMemo(() => (entier ? casesDuCode(texteDuCode(billet)) : null), [billet, entier]);
   const forme = papier(composte);
   const t = (famille: 'titre' | 'titreFort' | 'texte' | 'texteFort' | 'chiffre', taille: number, couleur: string = couleurs.encre): TextStyle => ({ ...corps(famille, taille * k, 1.3), color: couleur });
   const nomDeVille = corpsPourTenir(texte.ville, 128, 25);
@@ -52,7 +54,7 @@ export const BilletImprime = memo(function BilletImprime({ billet, largeur, comp
             <Path path={ETOILES} color={couleurs.or} />
           </Group>
           <Path path={POINTILLES} color="#B9A684" />
-          {composte ? (
+          {!code ? null : composte ? (
             <>
               <Path path={FOND_DU_CODE} color="#FFFDF6" />
               <Path path={code} color={couleurs.encre} antiAlias={false} />
@@ -84,7 +86,7 @@ export const BilletImprime = memo(function BilletImprime({ billet, largeur, comp
         <Text style={[t('chiffre', 14), styles.serif]} maxFontSizeMultiplier={1}>{texte.arrivee}</Text>
       </Pose>
 
-      <View style={[styles.lignes, { left: 16 * k, right: 16 * k, top: 137 * k, gap: 13 * k }]}>
+      {!entier ? null : <View style={[styles.lignes, { left: 16 * k, right: 16 * k, top: 137 * k, gap: 13 * k }]}>
         <View style={styles.rangee}>
           <Case nom="Nuit du" valeur={texte.date} t={t} />
           <Case nom="Voyageurs" valeur={texte.voyageurs} t={t} aDroite />
@@ -103,9 +105,9 @@ export const BilletImprime = memo(function BilletImprime({ billet, largeur, comp
             <Text style={[t('titreFort', 25), styles.serif, styles.total]} maxFontSizeMultiplier={1}>{texte.total}</Text>
           </View>
         </View>
-      </View>
+      </View>}
 
-      {composte ? (
+      {!entier ? null : composte ? (
         <Tampon k={k} date={texte.dateCourte} frappe={frappe} t={t} />
       ) : (
         <View style={[styles.attente, { left: CODE.x * k, top: CODE.y * k, width: CODE.cote * k, height: CODE.cote * k }]}>

@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+
+import { detailler } from '@/composants/billet/contenu';
+import { billetsDeDemonstration, type Billet } from '@/domaine/billets';
+import { euros } from '@/domaine/tarifs';
+import { billetTouche, disposer, hauteurDansLaPile, poser } from '@/scenes/billets/miseEnPage';
+import { CONSTELLATION } from '@/scenes/carte/constellation';
+import { etoileGagnee, liensAllumes, placerLesEtoiles } from '@/scenes/carnet/placement';
+
+const aujourdhui = { annee: 2026, mois: 12, jour: 28 };
+const demonstration = billetsDeDemonstration(aujourdhui);
+const billet = (nuit: string, ville: Billet['ville'], emisLe = 2_000_000_000_000): Billet => ({ ...(demonstration[0] as Billet), ville, nuit, emisLe });
+const nomDe = (rang: number) => CONSTELLATION[rang]?.ville;
+
+describe('étoiles du carnet', () => {
+  it('allume l’étoile de chaque ville visitée', () => {
+    const astres = placerLesEtoiles(demonstration, aujourdhui);
+    expect(astres).toHaveLength(3);
+    expect(astres.every((a) => nomDe(a.rang) === a.ville)).toBe(true);
+    // Venise et Prague se touchent, Berlin est à l'écart : un seul trait doré.
+    expect(liensAllumes(astres).filter(Boolean)).toHaveLength(1);
+  });
+
+  it('en allume une autre quand on retourne dans une ville', () => {
+    const astres = placerLesEtoiles([billet('2027-01-08', 'venise'), ...demonstration], aujourdhui);
+    expect(new Set(astres.map((a) => a.rang)).size).toBe(4);
+    expect(astres.filter((a) => a.ville === 'venise')).toHaveLength(2);
+  });
+
+  it('remplit la constellation en sept nuits, même vers une seule ville', () => {
+    const astres = placerLesEtoiles(Array.from({ length: 9 }, (_, i) => billet(`2027-01-0${i + 1}`, 'vienne')), aujourdhui);
+    expect(astres.map((a) => a.rang)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  });
+
+  it('retrouve l’étoile de la dernière réservation vers une ville', () => {
+    const billets = [billet('2027-01-09', 'vienne', 3), billet('2027-01-20', 'vienne', 2), ...demonstration];
+    const astres = placerLesEtoiles(billets, aujourdhui);
+    expect(etoileGagnee(astres, billets, 'vienne')?.nuit).toBe('2027-01-09');
+    expect(etoileGagnee(astres, billets, 'rome')).toBeNull();
+    expect(etoileGagnee(astres, billets, undefined)).toBeNull();
+  });
+});
+
+describe('pile de billets', () => {
+  const ecrans = [[320, 640], [360, 740], [390, 844], [411, 914], [430, 932]] as const;
+
+  it.each(ecrans)('tient sur un écran de %i × %i', (l, h) => {
+    const d = disposer(l, h, 47, 24, 3);
+    expect(d.largeurBillet).toBeGreaterThan(170);
+    expect(d.x).toBeGreaterThanOrEqual(28);
+    expect(d.sortiY + d.hauteurBillet).toBeLessThan(d.boutonsY);
+    expect(d.boutonsY + 54).toBeLessThan(d.pocheBasse);
+    expect(d.pocheBasse).toBeLessThan(h - 80);
+  });
+
+  it('range les plus anciens derrière, et trouve celui qu’on touche', () => {
+    const d = disposer(411, 914, 52, 24, 8);
+    const y = Array.from({ length: 8 }, (_, i) => hauteurDansLaPile(i, 0, 1, d));
+    expect([...y].sort((a, b) => b - a)).toEqual(y);
+    expect(billetTouche(205, (y[1] ?? 0) + 10, 8, 0, d)).toBe(1);
+    expect(billetTouche(205, (y[0] ?? 0) + 10, 8, 0, d)).toBe(0);
+    expect(billetTouche(5, (y[0] ?? 0) + 10, 8, 0, d)).toBe(-1);
+    // Au bout du défilement, le plus ancien est entièrement dégagé.
+    expect(hauteurDansLaPile(7, d.course, 1, d)).toBeCloseTo(d.tete);
+  });
+
+  it('sort le billet choisi et enfonce les autres dans la poche', () => {
+    const d = disposer(411, 914, 52, 24, 3);
+    expect(poser(1, 1, 1, 0, 1, d).y).toBeCloseTo(d.sortiY);
+    expect(poser(0, 1, 1, 0, 1, d).y).toBeGreaterThan(d.boutonsY + 54);
+    expect(poser(2, 1, 1, 0, 1, d).y).toBeGreaterThan(d.boutonsY + 54);
+    expect(poser(0, 1, 0, 0, 1, d).y).toBeCloseTo(d.devant);
+  });
+});
+
+describe('verso du billet', () => {
+  it('détaille un compte qui fait le total', () => {
+    for (const b of demonstration) {
+      const { compte, total, arrets } = detailler(b);
+      const somme = compte.reduce((s, l) => s + Number.parseInt(l.montant, 10), 0);
+      expect(euros(somme)).toBe(total);
+      expect(compte).toHaveLength(1 + b.options.length);
+      expect(arrets[0]?.nom).toBe('Paris');
+    }
+  });
+});
