@@ -270,7 +270,7 @@ export function Compostage({ entree, sortie, active, largeur, hauteur, reduit, c
           </Animated.View>
         </View>
         <Text style={[textes.petit, styles.mention]} pointerEvents="none" maxFontSizeMultiplier={1.15}>
-          Paiement simulé : démonstration, aucune carte demandée
+          Paiement simulé : aucune carte demandée
         </Text>
       </Animated.View>
 
