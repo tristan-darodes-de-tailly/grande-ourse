@@ -20,6 +20,7 @@ import { imprimer } from '@/composants/billet/contenu';
 import { vibrer } from '@/composants/vibrer';
 import { borner, doux, melanger, partie, rebond, sortieDouce } from '@/dessin/calculs';
 import { useHorloge } from '@/dessin/horloge';
+import { preparerLePaysage } from '@/dessin/paysage';
 import type { Billet } from '@/domaine/billets';
 import { useBillets } from '@/etat/billets';
 import { prixDe, useParcours } from '@/etat/parcours';
@@ -32,6 +33,7 @@ import { Capot, Machine } from './compostage/Machine';
 import { disposer } from './compostage/miseEnPage';
 import { Quai } from './compostage/Quai';
 import type { Passage, ProprietesDeScene } from './contrat';
+import { useMontage } from './commun/useMontage';
 
 export const PASSAGE: Passage = { aller: 2.6, retour: 0.8 };
 
@@ -39,6 +41,8 @@ const SANS_REDUCTION = { reduceMotion: ReduceMotion.Never } as const;
 const RESSORT = { mass: 1, stiffness: 170, damping: 15, ...SANS_REDUCTION } as const;
 /** Le billet sort de l'imprimante en autant d'à-coups qu'il porte de lignes. */
 const LIGNES = 7;
+/** Instants où se montent, tour à tour : le capot, la machine, le billet, puis les confettis. */
+const MONTAGE = [150, 290, 440, 2650] as const;
 
 /** Ce que la réservation en cours donne à imprimer, ou le billet déjà composté si la scène se remonte. */
 function billetDeLaScene(): { billet: Billet; composte: boolean } {
@@ -56,6 +60,7 @@ export function Compostage({ entree, sortie, active, largeur, hauteur, reduit, c
   const lieu = useMemo(() => disposer(largeur, hauteur, marges.top, marges.bottom), [hauteur, largeur, marges.bottom, marges.top]);
   const { largeurBillet, hauteurBillet, imprimante, repos, fente, comptoir, course, vide, arrivee } = lieu;
   const horloge = useHorloge();
+  const monte = useMontage(MONTAGE);
 
   /** 0 : le billet attend ; 1 : la machine le tient ; 2 : il est validé. */
   const phase = useSharedValue(depart.composte ? 2 : 0);
@@ -111,13 +116,14 @@ export function Compostage({ entree, sortie, active, largeur, hauteur, reduit, c
     minDistance: 3,
     onActivate: () => {
       'worklet';
-      if (phase.get() !== 0) return;
+      if (phase.get() !== 0 || entree.get() < 1) return;
       origine.set({ x: derive.get(), y: tirage.get() });
       tenu.set(withTiming(1, { duration: 120, ...SANS_REDUCTION }));
     },
     onUpdate: (e) => {
       'worklet';
-      if (phase.get() !== 0) return;
+      // Le billet ne se tire qu'une fois sorti de l'imprimante.
+      if (phase.get() !== 0 || entree.get() < 1) return;
       const y = origine.get().y + e.translationY;
       const x = origine.get().x + e.translationX;
       const bas = Math.min(course, y < 0 ? y * 0.15 : y);
@@ -143,7 +149,7 @@ export function Compostage({ entree, sortie, active, largeur, hauteur, reduit, c
     enabled: active,
     onDeactivate: (e) => {
       'worklet';
-      if (e.canceled) return;
+      if (e.canceled || entree.get() < 1) return;
       if (phase.get() === 2) {
         balance.set(withSequence(withTiming(1, { duration: 90, ...SANS_REDUCTION }), withSpring(0, { mass: 1, stiffness: 200, damping: 6, ...SANS_REDUCTION })));
         return;
@@ -196,8 +202,13 @@ export function Compostage({ entree, sortie, active, largeur, hauteur, reduit, c
   const [decoupe, setDecoupe] = useState(true);
   useEffect(() => {
     if (!composte) return;
+    // Le paysage du voyage se dessine d'avance, pendant qu'on regarde son billet : le départ n'attendra pas.
+    const paysage = setTimeout(() => preparerLePaysage(90), 2600);
     const attente = setTimeout(() => setDecoupe(false), 1500);
-    return () => clearTimeout(attente);
+    return () => {
+      clearTimeout(attente);
+      clearTimeout(paysage);
+    };
   }, [composte]);
 
   const cadre = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - doux(partie(entree.get(), 0.08, 0.32))) * -160 - 200 * doux(partie(sortie.get(), 0, 0.3)) }] }));
@@ -216,8 +227,8 @@ export function Compostage({ entree, sortie, active, largeur, hauteur, reduit, c
   return (
     <GestureDetector gesture={gestes}>
       <Animated.View style={[styles.plein, voileDuFond]} pointerEvents={active ? 'auto' : 'none'} collapsable={false}>
-        <Quai largeur={largeur} hauteur={hauteur} haut={marges.top} descente={descente} sortie={sortie} apres={apres} reduit={reduit} />
-        <Capot {...commun} />
+        <Quai largeur={largeur} hauteur={hauteur} haut={marges.top} bas={marges.bottom} descente={descente} sortie={sortie} apres={apres} reduit={reduit} />
+        {monte < 1 ? null : <Capot {...commun} />}
 
         <View style={[styles.passe, { top: imprimante, height: decoupe ? fente - imprimante : hauteur }, !decoupe && styles.visible]} pointerEvents="none">
           <Animated.View
@@ -225,13 +236,13 @@ export function Compostage({ entree, sortie, active, largeur, hauteur, reduit, c
             accessibilityActions={composte ? [] : [{ name: 'activate', label: 'Composter' }]}
             onAccessibilityAction={() => scheduleOnUI(composter)}
           >
-            <BilletImprime billet={billet} largeur={largeurBillet} composte={composte} frappe={frappe} />
+            {monte < 3 ? null : <BilletImprime billet={billet} largeur={largeurBillet} composte={composte} frappe={frappe} />}
           </Animated.View>
         </View>
 
-        <Fleches fente={fente} vide={vide} entree={entree} approche={approche} apres={apres} morsure={morsure} horloge={horloge} />
-        <Machine {...commun} date={date} valide={frappe} />
-        <Eclats x={largeur / 2} y={fente} envergure={largeurBillet} envol={envol} />
+        {monte < 4 ? null : <Fleches fente={fente} vide={vide} entree={entree} approche={approche} apres={apres} morsure={morsure} horloge={horloge} />}
+        {monte < 2 ? null : <Machine {...commun} date={date} valide={frappe} />}
+        {monte < 4 ? null : <Eclats x={largeur / 2} y={fente} envergure={largeurBillet} envol={envol} />}
 
         <Animated.View style={[styles.range, { top: comptoir - 46 }, range]} pointerEvents="none">
           <Text style={[textes.sousTitre, styles.creme]} maxFontSizeMultiplier={1.2}>

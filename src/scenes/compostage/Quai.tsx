@@ -3,7 +3,7 @@ import { memo, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 
-import { doux, hasard, partie } from '@/dessin/calculs';
+import { hasard } from '@/dessin/calculs';
 import { couleurs, voile } from '@/theme/couleurs';
 
 import { avancer, fenetreDuTrain, vitre } from '../voyage/miseEnPage';
@@ -12,6 +12,7 @@ interface Props {
   largeur: number;
   hauteur: number;
   haut: number;
+  bas: number;
   /** Descente du quai dans le champ, de 0 à 1. */
   descente: SharedValue<number>;
   sortie: SharedValue<number>;
@@ -45,12 +46,12 @@ function dessinerTrain(largeur: number, hauteur: number) {
 }
 
 /** Le quai de nuit et le train qui attend, derrière le billet. */
-export const Quai = memo(function Quai({ largeur, hauteur, haut, descente, sortie, apres, reduit }: Props) {
+export const Quai = memo(function Quai({ largeur, hauteur, haut, bas, descente, sortie, apres, reduit }: Props) {
   const { f, vitres, cadres, rideaux, joints, voyageurs } = useMemo(() => dessinerTrain(largeur, hauteur), [hauteur, largeur]);
-  const v = vitre(largeur, hauteur, haut);
+  const v = vitre(largeur, hauteur, haut, bas);
   const [tx, ty, vx, vy, rapport] = [f.x + f.l / 2, f.y + f.h / 2, v.x + v.l / 2, v.y + v.h / 2, v.l / f.l];
   const camera = useDerivedValue(() => {
-    const { grossir, x, y } = avancer(reduit ? 0 : doux(partie(sortie.get(), 0.12, 0.92)), rapport, [tx, ty], [vx, vy]);
+    const { grossir, x, y } = avancer(reduit ? 0 : sortie.get(), rapport, tx, ty, vx, vy);
     return [{ translateX: x }, { translateY: y - (1 - descente.get()) * hauteur }, { scale: grossir }, { translateX: -tx }, { translateY: -ty }];
   });
   const allumees = useDerivedValue(() => 0.22 + 0.78 * apres.get());
