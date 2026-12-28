@@ -18,6 +18,8 @@
 //        range les images d'un film côte à côte pour les lire d'un coup d'œil
 //   node scripts/appareil.mjs images vider|lire         statistiques d'images du système (fluidité)
 //   node scripts/appareil.mjs journal [vider]           erreurs et avertissements du serveur et de l'appareil
+//   node scripts/appareil.mjs taille [largeur hauteur]  donne à l'écran les dimensions d'un autre téléphone, en points
+//        390 844 pour un iPhone courant, 375 667 pour un petit ; sans argument, l'écran reprend les siennes
 //   node scripts/appareil.mjs arreter                   arrête ce que `demarrer` a lancé
 //
 // Les coordonnées sont en points d'affichage (ceux des styles React Native) : l'écran fait 411 × 914.
@@ -86,10 +88,30 @@ function noterPid(nom, pid) {
 /** Densité de l'écran : les gestes se donnent en points, le système les attend en pixels. */
 let echelleConnue = 0;
 function echelle() {
-  if (!echelleConnue) echelleConnue = Number(/(\d+)/.exec(shell('wm', 'density'))?.[1] ?? 420) / 160;
+  if (!echelleConnue) {
+    // Une densité imposée par `taille` s'affiche après celle d'origine : c'est elle qui compte.
+    const lue = shell('wm', 'density');
+    echelleConnue = Number((/Override density: (\d+)/.exec(lue) ?? /(\d+)/.exec(lue))?.[1] ?? 420) / 160;
+  }
   return echelleConnue;
 }
 const px = (v) => String(Math.round(Number(v) * echelle()));
+
+/** Donne à l'écran les dimensions d'un autre téléphone, en points ; sans argument, il reprend les siennes. */
+function taille(largeur, hauteur) {
+  if (!largeur || !hauteur) {
+    shell('wm', 'size', 'reset');
+    shell('wm', 'density', 'reset');
+    console.log("écran : dimensions d'origine");
+    return;
+  }
+  const [, pixels] = /Physical size: (\d+)x\d+/.exec(shell('wm', 'size')) ?? [];
+  if (!pixels) throw new Error("écran : taille d'origine illisible");
+  const densite = Math.round((Number(pixels) / Number(largeur)) * 160);
+  shell('wm', 'size', `${pixels}x${Math.round((Number(hauteur) * densite) / 160)}`);
+  shell('wm', 'density', String(densite));
+  console.log(`écran : ${largeur} × ${hauteur} points`);
+}
 
 async function demarrer() {
   if (!connecte()) {
@@ -232,6 +254,7 @@ function arreter() {
 const [commande, ...args] = process.argv.slice(2);
 try {
   if (commande === 'demarrer') await demarrer();
+  else if (commande === 'taille') taille(args[0], args[1]);
   else if (commande === 'ouvrir') ouvrir(args[0]);
   else if (commande === 'recharger') await recharger(args[0]);
   else if (commande === 'capture') {
