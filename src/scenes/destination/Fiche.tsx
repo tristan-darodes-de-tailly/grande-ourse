@@ -1,6 +1,8 @@
 import { Canvas, Path } from '@shopify/react-native-skia';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { partie, rebond, sortieDouce } from '@/dessin/calculs';
 import { arretsDe, dureeDuTrajet, type Arret, type Destination, type Vignette } from '@/domaine/destinations';
@@ -28,6 +30,14 @@ export function Fiche({ destination, haut, course, entree, fiche, basculer, mesu
     transform: [{ translateY: (1 - rebond(partie(entree.get(), s(1), s(1.65)), 0.8)) * 420 - course * fiche.get() }],
   }));
   const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: `${45 + 180 * fiche.get()}deg` }] }));
+  // Trois petites toiles de plus à créer : elles attendent la fin du passage.
+  const [arrivee, setArrivee] = useState(false);
+  useAnimatedReaction(
+    () => entree.get() >= 1,
+    (fini, avant) => {
+      if (fini && !avant) scheduleOnRN(setArrivee, true);
+    },
+  );
   const titre = useAnimatedStyle(() => ({ opacity: partie(fiche.get(), 0.05, 0.3) }));
   const arrets = arretsDe(destination.ville);
   return (
@@ -72,7 +82,7 @@ export function Fiche({ destination, haut, course, entree, fiche, basculer, mesu
           </Text>
         </Animated.View>
         {destination.vignettes.map((v, i) => (
-          <CarteVignette key={v.titre} vignette={v} rang={i} fiche={fiche} />
+          <CarteVignette key={v.titre} vignette={v} rang={i} fiche={fiche} dessinee={arrivee} />
         ))}
       </View>
     </Animated.View>
@@ -124,7 +134,7 @@ function Noeud({ arret, place, bout, entree }: { arret: Arret; place: number; bo
   );
 }
 
-function CarteVignette({ vignette, rang, fiche }: { vignette: Vignette; rang: number; fiche: SharedValue<number> }) {
+function CarteVignette({ vignette, rang, fiche, dessinee }: { vignette: Vignette; rang: number; fiche: SharedValue<number>; dessinee: boolean }) {
   const style = useAnimatedStyle(() => {
     const t = partie(fiche.get(), 0.2 + rang * 0.2, 0.6 + rang * 0.2);
     return { opacity: Math.min(1, t * 2), transform: [{ translateX: (1 - sortieDouce(t)) * 150 }, { translateY: (1 - t) * 40 }, { rotate: `${(1 - sortieDouce(t)) * 9}deg` }] };
@@ -132,9 +142,11 @@ function CarteVignette({ vignette, rang, fiche }: { vignette: Vignette; rang: nu
   return (
     <Animated.View style={[styles.vignette, style]}>
       <View style={styles.dessin}>
-        <Canvas style={styles.toile}>
-          <Path path={iconeDe(vignette.icone)} style="stroke" strokeWidth={2.2} strokeCap="round" strokeJoin="round" color={couleurs.encre} />
-        </Canvas>
+        {dessinee ? (
+          <Canvas style={styles.toile}>
+            <Path path={iconeDe(vignette.icone)} style="stroke" strokeWidth={2.2} strokeCap="round" strokeJoin="round" color={couleurs.encre} />
+          </Canvas>
+        ) : null}
       </View>
       <View style={styles.texte}>
         <Text style={[textes.bouton, styles.titreVignette]} maxFontSizeMultiplier={1.15}>

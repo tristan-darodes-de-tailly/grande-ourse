@@ -1,6 +1,6 @@
 import { Canvas, Circle, Group, Image, LinearGradient, Rect, useFont, vec } from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { Platform, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -13,6 +13,7 @@ import Animated, {
   withDelay,
   withSpring,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
@@ -47,8 +48,6 @@ interface Props extends ProprietesDeScene {
 
 export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit, choisirVille, continuer, passerOuverture }: Props) {
   const marges = useSafeAreaInsets();
-  const police = useFont(POLICE_DES_NOMS, 13);
-  const horloge = useHorloge();
   const [hauteurDesCartes, setHauteurDesCartes] = useState(128);
 
   const largeurDeCarte = Math.min(292, largeur - 64);
@@ -86,15 +85,6 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
     }
     return reduit ? c : plonger(c, plongee.get(), horizon);
   });
-
-  const epaisseurs = useEpaisseurs(camera);
-  const vue = useDerivedValue(() => {
-    const c = camera.get();
-    return [{ translateX: c.ex }, { translateY: c.ey }, { scale: c.k }, { translateX: -c.x }, { translateY: -c.y }];
-  });
-  const europe = useDerivedValue(() => partie(entree.get(), MOMENTS.europe[0], MOMENTS.europe[1]));
-  const assombri = useDerivedValue(() => 0.85 * partie(plongee.get(), 0.66, 1));
-  const voileDeLecture = useDerivedValue(() => partie(entree.get(), MOMENTS.interface[0], 1) * (1 - plongee.get()));
 
   useAnimatedReaction(
     () => Math.round(position.get()),
@@ -204,11 +194,7 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
     return { opacity: vient * (1 - part), transform: [{ translateY: 34 * (1 - vient) - 40 * part }, { scale: 1 + 0.08 * part }] };
   });
 
-  const rayonOnde = useDerivedValue(() => 10 + 64 * sortieDouce(ondeAvance.get()));
-  const opaciteOnde = useDerivedValue(() => 0.8 * (1 - ondeAvance.get()));
-
   const mesurer = (e: LayoutChangeEvent) => setHauteurDesCartes(Math.round(e.nativeEvent.layout.height));
-  const etoiles = useMemo(() => CONSTELLATION.map((e) => ({ ...e, carte: VILLES.indexOf(e.ville), nom: LISTE.find((d) => d.ville === e.ville)?.nom ?? '' })), []);
 
   // Au retour d'une autre scène, la ville a pu changer (adresse directe) : la caméra se recale sans voyage.
   useEffect(() => {
@@ -218,50 +204,7 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
   return (
     <GestureDetector gesture={gestes}>
       <View style={styles.plein} pointerEvents={active ? 'auto' : 'none'} collapsable={false}>
-        <Canvas style={StyleSheet.absoluteFill}>
-          <Rect x={0} y={0} width={largeur} height={hauteur}>
-            <LinearGradient start={vec(0, 0)} end={vec(0, hauteur)} colors={[couleurs.nuit, '#0D1433', '#121A40']} />
-          </Rect>
-          <Group transform={vue}>
-            <Group opacity={europe}>
-              <Image image={imageDeCarte} x={0} y={0} width={CADRE.largeur} height={CADRE.hauteur} fit="fill" />
-            </Group>
-            {VILLES.map((v, i) => (
-              <Ligne key={v} ville={v} carte={i} camera={camera} epaisseurs={epaisseurs} position={position} entree={entree} horloge={horloge} />
-            ))}
-            <Lumieres camera={camera} position={position} plongee={plongee} />
-          </Group>
-          {LIENS.map((_, i) => (
-            <Lien key={i} rang={i} camera={camera} entree={entree} largeur={largeur} hauteur={hauteur} />
-          ))}
-          <Paris camera={camera} entree={entree} plongee={plongee} horloge={horloge} />
-          {etoiles.map((e, i) => (
-            <Etoile
-              key={e.ville}
-              rang={i}
-              carte={e.carte}
-              nom={e.nom}
-              police={police}
-              camera={camera}
-              entree={entree}
-              largeur={largeur}
-              hauteur={hauteur}
-              position={position}
-              plongee={plongee}
-              horloge={horloge}
-            />
-          ))}
-          <Circle c={onde} r={rayonOnde} style="stroke" strokeWidth={2.5} color={couleurs.or} opacity={opaciteOnde} />
-          <Group opacity={voileDeLecture}>
-            <Rect x={0} y={0} width={largeur} height={marges.top + 110}>
-              <LinearGradient start={vec(0, 0)} end={vec(0, marges.top + 110)} colors={[voile(couleurs.nuit, 0.92), voile(couleurs.nuit, 0)]} />
-            </Rect>
-            <Rect x={0} y={hautDesCartes - 90} width={largeur} height={hauteur - hautDesCartes + 90}>
-              <LinearGradient start={vec(0, hautDesCartes - 90)} end={vec(0, hauteur)} colors={[voile(couleurs.nuit, 0), voile(couleurs.nuit, 0.9), couleurs.nuit]} />
-            </Rect>
-          </Group>
-          <Rect x={0} y={0} width={largeur} height={hauteur} color={couleurs.nuit} opacity={assombri} />
-        </Canvas>
+        <Toile largeur={largeur} hauteur={hauteur} haut={marges.top} hautDesCartes={hautDesCartes} camera={camera} position={position} entree={entree} plongee={plongee} onde={onde} ondeAvance={ondeAvance} />
 
         <Animated.View style={[styles.enTete, { top: marges.top + 8 }, enTete]}>
           <Text style={[textes.marque, styles.marque]} maxFontSizeMultiplier={1.2}>
@@ -310,6 +253,85 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
     </GestureDetector>
   );
 }
+
+interface ToileProps {
+  largeur: number;
+  hauteur: number;
+  /** Hauteur de l'encoche. */
+  haut: number;
+  hautDesCartes: number;
+  camera: SharedValue<Camera>;
+  position: SharedValue<number>;
+  entree: SharedValue<number>;
+  plongee: SharedValue<number>;
+  onde: SharedValue<{ x: number; y: number }>;
+  ondeAvance: SharedValue<number>;
+}
+
+/** Tout le dessin de la scène. Mémorisé : changer de ville ou d'étape ne réenregistre pas la toile. */
+const Toile = memo(function Toile({ largeur, hauteur, haut, hautDesCartes, camera, position, entree, plongee, onde, ondeAvance }: ToileProps) {
+  const police = useFont(POLICE_DES_NOMS, 13);
+  const horloge = useHorloge();
+  const epaisseurs = useEpaisseurs(camera);
+  const vue = useDerivedValue(() => {
+    const c = camera.get();
+    return [{ translateX: c.ex }, { translateY: c.ey }, { scale: c.k }, { translateX: -c.x }, { translateY: -c.y }];
+  });
+  const europe = useDerivedValue(() => partie(entree.get(), MOMENTS.europe[0], MOMENTS.europe[1]));
+  const assombri = useDerivedValue(() => 0.85 * partie(plongee.get(), 0.66, 1));
+  const voileDeLecture = useDerivedValue(() => partie(entree.get(), MOMENTS.interface[0], 1) * (1 - plongee.get()));
+
+  const rayonOnde = useDerivedValue(() => 10 + 64 * sortieDouce(ondeAvance.get()));
+  const opaciteOnde = useDerivedValue(() => 0.8 * (1 - ondeAvance.get()));
+
+  const etoiles = useMemo(() => CONSTELLATION.map((e) => ({ ...e, carte: VILLES.indexOf(e.ville), nom: LISTE.find((d) => d.ville === e.ville)?.nom ?? '' })), []);
+  return (
+    <Canvas style={StyleSheet.absoluteFill}>
+      <Rect x={0} y={0} width={largeur} height={hauteur}>
+        <LinearGradient start={vec(0, 0)} end={vec(0, hauteur)} colors={[couleurs.nuit, '#0D1433', '#121A40']} />
+      </Rect>
+      <Group transform={vue}>
+        <Group opacity={europe}>
+          <Image image={imageDeCarte} x={0} y={0} width={CADRE.largeur} height={CADRE.hauteur} fit="fill" />
+        </Group>
+        {VILLES.map((v, i) => (
+          <Ligne key={v} ville={v} carte={i} camera={camera} epaisseurs={epaisseurs} position={position} entree={entree} horloge={horloge} />
+        ))}
+        <Lumieres camera={camera} position={position} plongee={plongee} />
+      </Group>
+      {LIENS.map((_, i) => (
+        <Lien key={i} rang={i} camera={camera} entree={entree} largeur={largeur} hauteur={hauteur} />
+      ))}
+      <Paris camera={camera} entree={entree} plongee={plongee} horloge={horloge} />
+      {etoiles.map((e, i) => (
+        <Etoile
+          key={e.ville}
+          rang={i}
+          carte={e.carte}
+          nom={e.nom}
+          police={police}
+          camera={camera}
+          entree={entree}
+          largeur={largeur}
+          hauteur={hauteur}
+          position={position}
+          plongee={plongee}
+          horloge={horloge}
+        />
+      ))}
+      <Circle c={onde} r={rayonOnde} style="stroke" strokeWidth={2.5} color={couleurs.or} opacity={opaciteOnde} />
+      <Group opacity={voileDeLecture}>
+        <Rect x={0} y={0} width={largeur} height={haut + 110}>
+          <LinearGradient start={vec(0, 0)} end={vec(0, haut + 110)} colors={[voile(couleurs.nuit, 0.92), voile(couleurs.nuit, 0)]} />
+        </Rect>
+        <Rect x={0} y={hautDesCartes - 90} width={largeur} height={hauteur - hautDesCartes + 90}>
+          <LinearGradient start={vec(0, hautDesCartes - 90)} end={vec(0, hauteur)} colors={[voile(couleurs.nuit, 0), voile(couleurs.nuit, 0.9), couleurs.nuit]} />
+        </Rect>
+      </Group>
+      <Rect x={0} y={0} width={largeur} height={hauteur} color={couleurs.nuit} opacity={assombri} />
+    </Canvas>
+  );
+});
 
 const styles = StyleSheet.create({
   plein: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
