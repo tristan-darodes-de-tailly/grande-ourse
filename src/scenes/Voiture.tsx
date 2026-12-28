@@ -3,13 +3,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { vibrer } from '@/composants/vibrer';
-import { borner, doux, partie, sortieDouce } from '@/dessin/calculs';
+import { borner, sortieDouce } from '@/dessin/calculs';
 import { PANNEAU_VOITURE, trainAQuai, zoneDeLaVoiture } from '@/dessin/gare/miseEnPage';
 import { TEMPS, moment } from '@/dessin/gare/temps';
-import { useCamera } from '@/dessin/voiture/camera';
+import { laisserLaVue, useCamera } from '@/dessin/voiture/camera';
 import { LARGE, LONG, PAS, cadrer, hautDeVoiture, lieuDe, placeSous, zoomEntier, type Cadre } from '@/dessin/voiture/geometrie';
 import { useLiteries } from '@/dessin/voiture/literies';
 import { majoration, nuitDepuisCle } from '@/domaine/calendrier';
@@ -24,6 +24,7 @@ import type { Passage, ProprietesDeScene } from './contrat';
 import { Conforts } from './voiture/Conforts';
 import { Libelle } from './voiture/Libelle';
 import { Toile } from './voiture/Toile';
+import { useSortie } from './voiture/useSortie';
 
 /** L'aller porte toute la montée à bord : le jour qui tombe, le train qui entre, puis la vue qui passe au-dessus de lui. */
 export const PASSAGE: Passage = { aller: TEMPS.total, retour: 1.9 };
@@ -176,11 +177,12 @@ export function Voiture({ entree, sortie, active, largeur, hauteur, ville, redui
     'worklet';
     return reduit ? e : sortieDouce(moment(e, 'panneau'));
   };
-  const panneau = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - arrive(entree.get()) + doux(partie(sortie.get(), 0, 0.6))) * (PANNEAU_VOITURE + marges.bottom + 20) }] }));
-  const entete = useAnimatedStyle(() => ({ opacity: arrive(entree.get()) * (1 - partie(sortie.get(), 0, 0.4)), transform: [{ translateY: -30 * (1 - arrive(entree.get())) }] }));
+  const { rangees, partir } = useSortie(sortie, continuer, 0.36);
+  const panneau = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - arrive(entree.get()) + rangees.get()) * (PANNEAU_VOITURE + marges.bottom + 20) }] }));
+  const entete = useAnimatedStyle(() => ({ opacity: arrive(entree.get()) * (1 - rangees.get()), transform: [{ translateY: -30 * (1 - arrive(entree.get())) }] }));
   const loupe = useAnimatedStyle(() => {
     const t = borner((entier / vue.get().champ - 1.05) * 4);
-    return { opacity: t * arrive(entree.get()) * (1 - partie(sortie.get(), 0, 0.3)), transform: [{ scale: 0.6 + 0.4 * t }] };
+    return { opacity: t * arrive(entree.get()) * (1 - rangees.get()), transform: [{ scale: 0.6 + 0.4 * t }] };
   });
 
   const date = nuitDepuisCle(nuit);
@@ -249,7 +251,8 @@ export function Voiture({ entree, sortie, active, largeur, hauteur, ville, redui
             onPress={() => {
               arreterDePlacer();
               vibrer('net');
-              scheduleOnUI(continuer);
+              laisserLaVue(camera);
+              partir();
             }}
             accessibilityRole="button"
           >

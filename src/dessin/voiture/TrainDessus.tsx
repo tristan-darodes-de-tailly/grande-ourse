@@ -1,4 +1,4 @@
-import { Group, Path, Picture, Rect, Skia } from '@shopify/react-native-skia';
+import { Group, Path, Picture, Rect, Skia, type SkFont } from '@shopify/react-native-skia';
 import { useMemo, type ReactNode } from 'react';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 
@@ -37,31 +37,47 @@ interface Props {
   children?: ReactNode;
 }
 
+const enregistrerFixes = () => ({
+  sol: enregistrer(-BORD, HAUT_DU_SOL, LARGE + 2 * BORD, LONG_DU_SOL, dessinerSol),
+  loco: enregistrer(0, 0, LARGE, LOCO, dessinerLocomotive),
+  soufflet: enregistrer(0, 0, LARGE, SOUFFLET, dessinerSoufflet),
+});
+let fixesFaits: ReturnType<typeof enregistrerFixes> | null = null;
+const dessinsFixes = () => (fixesFaits ??= enregistrerFixes());
+
+const enregistrerVoitures = (ville: Ville, nuit: string, chiffres: SkFont | null, grands: SkFont | null) =>
+  CONFORTS.map((c) => {
+    const prises = placesPrises(ville, nuit, c);
+    return {
+      confort: c,
+      interieur: enregistrer(0, 0, LARGE, LONG, (p) => dessinerVoiture(p, c, prises, chiffres)),
+      toit: enregistrer(0, 0, LARGE, LONG, (p) => dessinerToit(p, planDeVoiture(c).voiture, grands)),
+      libres: contoursLibres(c, prises),
+    };
+  });
+let voituresFaites: { cle: string; dessins: ReturnType<typeof enregistrerVoitures> } | null = null;
+
+/**
+ * Les dessins des voitures. Les derniers faits sont gardés : la scène suivante montre le même train et le reprend
+ * à l'instant, chiffres compris, sans attendre sa police ni figer le passage.
+ */
+function dessinsDesVoitures(ville: Ville, nuit: string, chiffres: SkFont | null, grands: SkFont | null) {
+  const cle = `${ville}|${nuit}`;
+  if (voituresFaites?.cle === cle) return voituresFaites.dessins;
+  const dessins = enregistrerVoitures(ville, nuit, chiffres, grands);
+  if (chiffres && grands) voituresFaites = { cle, dessins };
+  return dessins;
+}
+
+/** Vrai si ce train est déjà dessiné, chiffres compris. */
+export const trainDejaDessine = (ville: Ville, nuit: string) => voituresFaites?.cle === `${ville}|${nuit}`;
+
 /** Le train vu de dessus : la locomotive, les trois voitures, leurs places et leurs toits. */
 export function TrainDessus({ ville, nuit, camera, repere, literies, horloge, deploye, ouvert, profil, children }: Props) {
   const chiffres = usePolice(12);
   const grands = usePolice(60);
-  const fixes = useMemo(
-    () => ({
-      sol: enregistrer(-BORD, HAUT_DU_SOL, LARGE + 2 * BORD, LONG_DU_SOL, dessinerSol),
-      loco: enregistrer(0, 0, LARGE, LOCO, dessinerLocomotive),
-      soufflet: enregistrer(0, 0, LARGE, SOUFFLET, dessinerSoufflet),
-    }),
-    [],
-  );
-  const voitures = useMemo(
-    () =>
-      CONFORTS.map((c) => {
-        const prises = placesPrises(ville, nuit, c);
-        return {
-          confort: c,
-          interieur: enregistrer(0, 0, LARGE, LONG, (p) => dessinerVoiture(p, c, prises, chiffres)),
-          toit: enregistrer(0, 0, LARGE, LONG, (p) => dessinerToit(p, planDeVoiture(c).voiture, grands)),
-          libres: contoursLibres(c, prises),
-        };
-      }),
-    [chiffres, grands, nuit, ville],
-  );
+  const fixes = useMemo(() => dessinsFixes(), []);
+  const voitures = useMemo(() => dessinsDesVoitures(ville, nuit, chiffres, grands), [chiffres, grands, nuit, ville]);
   const largeur = useDerivedValue(() => [{ scaleX: deploye ? deploye.get() : 1 }]);
 
   return (

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Easing, ReduceMotion, useDerivedValue, useSharedValue, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 
 import type { Confort } from '@/domaine/destinations';
@@ -30,23 +30,32 @@ export const ZOOM = 620;
 const PAR_VOITURE = 1000;
 const courbe = { easing: Easing.inOut(Easing.cubic), reduceMotion: ReduceMotion.Never } as const;
 
+/** Le cadrage de la scène qu'on quitte. On a pu y faire glisser la voiture : la suivante part de là, sans saut. */
+let laissee: SharedValue<Champ> | null = null;
+export const laisserLaVue = (camera: Camera) => {
+  laissee = camera.vue;
+};
+/** Rend ce cadrage une seule fois : au montage suivant, il ne vaudrait plus rien. */
+export function vueLaissee(): SharedValue<Champ> | null {
+  const vue = laissee;
+  laissee = null;
+  return vue;
+}
+
 /**
  * La caméra au-dessus du train. Son cadrage se déduit du confort et des places de la réservation : une scène qui
- * se monte retrouve le même, et tout changement dans le magasin l'emmène au bon endroit.
+ * se monte retrouve le même, et tout changement dans le magasin l'emmène au bon endroit. `premiereVue` remplace ce cadrage au montage.
  */
-export function useCamera(zone: Zone, reduit: boolean): Camera {
+export function useCamera(zone: Zone, reduit: boolean, premiereVue?: Vue): Camera {
   const [depart] = useState(() => {
     const { confort, places } = useParcours.getState();
-    return { vue: enChamp(cadrer(confort, places, zone)), voiture: RANGS[confort] };
+    return { vue: enChamp(premiereVue ?? cadrer(confort, places, zone)), voiture: RANGS[confort] };
   });
   const vue = useSharedValue<Champ>(depart.vue);
   const voiture = useSharedValue(depart.voiture);
   const recul = useSharedValue(0);
   const { largeur, haut, bas } = zone;
 
-  const viser = (but: Vue, duree = ZOOM) => {
-    vue.set(withTiming(enChamp(but), { ...courbe, duration: reduit ? 0 : duree }));
-  };
 
   useEffect(() => {
     const suivre = (confort: Confort, places: readonly number[], avant: Confort) => {
@@ -63,7 +72,13 @@ export function useCamera(zone: Zone, reduit: boolean): Camera {
     });
   }, [bas, haut, largeur, recul, reduit, voiture, vue]);
 
-  return { vue, voiture, recul, viser };
+  // Toujours le même objet : la toile qui le reçoit ne se redessine pas à chaque rendu de la scène.
+  return useMemo(() => {
+    const viser = (but: Vue, duree = ZOOM) => {
+      vue.set(withTiming(enChamp(but), { ...courbe, duration: reduit ? 0 : duree }));
+    };
+    return { vue, voiture, recul, viser };
+  }, [recul, reduit, voiture, vue]);
 }
 
 export type Transformation = ({ translateX: number } | { translateY: number } | { rotate: number } | { scale: number })[];
