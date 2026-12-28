@@ -19,6 +19,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
+import { auClavier } from '@/composants/auClavier';
 import { borner, doux, melanger, partie, sortieDouce } from '@/dessin/calculs';
 import { imageDeCarte } from '@/dessin/fondDeCarte';
 import { useHorloge } from '@/dessin/horloge';
@@ -330,7 +331,7 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
 function Acces({ rang, nom, presse, enfonce, ouvrir }: { rang: number; nom: string; presse: SharedValue<number>; enfonce: SharedValue<number>; ouvrir: () => void }) {
   const style = useAnimatedStyle(() => ({ transform: [{ scale: 1 - (presse.get() === rang ? 0.1 * enfonce.get() : 0) }] }));
   return (
-    <Animated.View style={[styles.bouton, style]} accessible accessibilityRole="button" accessibilityLabel={nom} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={ouvrir}>
+    <Animated.View style={[styles.bouton, style]} accessible accessibilityRole="button" accessibilityLabel={nom} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={ouvrir} {...auClavier(ouvrir)}>
       <Text style={[textes.etiquette, styles.boutonTexte]} maxFontSizeMultiplier={1.15}>
         {nom}
       </Text>

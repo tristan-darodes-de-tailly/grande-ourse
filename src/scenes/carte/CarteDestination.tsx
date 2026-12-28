@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
+import { auClavier } from '@/composants/auClavier';
 import { partie, sortieDouce } from '@/dessin/calculs';
 import { dureeDuTrajet, type Destination } from '@/domaine/destinations';
 import { duree, heure } from '@/domaine/heures';
@@ -49,6 +50,7 @@ function Billet({ destination, rang, largeur, pas, position, entree, plongee, pr
       accessibilityLabel={`${destination.nom}, ${duree(dureeDuTrajet(destination))} de nuit, dès ${destination.prix.siege} euros`}
       accessibilityActions={[{ name: 'activate' }]}
       onAccessibilityAction={toucher}
+      {...auClavier(toucher)}
       onLayout={mesurer}
       style={[styles.carte, { width: largeur, marginLeft: -largeur / 2 }, style]}
     >
