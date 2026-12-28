@@ -1,4 +1,4 @@
-import { Skia, type SkPath } from '@shopify/react-native-skia';
+import { ClipOp, Skia, type SkPath } from '@shopify/react-native-skia';
 
 import { hasard } from '../calculs';
 import type { Pinceau } from '../train/pinceau';
@@ -83,12 +83,15 @@ export function dessinerVoie(p: Pinceau, largeur: number) {
 
 /** Le quai, son bord à zéro : dalles en fuite et bande jaune. */
 export function dessinerQuai(p: Pinceau, largeur: number, profondeur: number) {
+  p.toile.save();
+  p.toile.clipRect(Skia.XYWHRect(-20, 0, largeur + 40, profondeur), ClipOp.Intersect, true);
   p.rect(-20, 0, largeur + 40, profondeur, '#6B6AA6');
   p.rect(-20, 0, largeur + 40, 5, '#A5A2D4');
   p.rect(-20, 5, largeur + 40, 3, '#4B4A86');
   for (let x = -20; x < largeur + 20; x += 22) p.rect(x, 12, 15, 5, '#F6C65B');
   for (const y of [28, 50, 82, 126, 180]) if (y < profondeur) p.rect(-20, y, largeur + 40, 1.4, '#7B79B6');
   for (let i = -9; i <= 9; i += 1) p.ligne(largeur / 2 + i * 34, 20, largeur / 2 + i * 82, profondeur, '#7B79B6', 1.2);
+  p.toile.restore();
 }
 
 export const HAUT_DU_LAMPADAIRE = 176;

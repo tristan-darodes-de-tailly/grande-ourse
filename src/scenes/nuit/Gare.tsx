@@ -5,9 +5,9 @@ import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 
 import { borner, doux, melanger, partie, rebond, sortieDouce } from '@/dessin/calculs';
 import { HAUT_DU_LAMPADAIRE, dessinerCadran, dessinerColonne, dessinerLampadaire, dessinerMarquise, dessinerQuai, dessinerToits, dessinerVoie } from '@/dessin/gare/decor';
-import { niveauDuQuai, trainAQuai, type Marges } from '@/dessin/gare/miseEnPage';
+import { HAUT_DU_TABLEAU, mesuresDuTableau, niveauDeLArche, niveauDuQuai, trainAQuai, type Marges } from '@/dessin/gare/miseEnPage';
 import { usePolice } from '@/dessin/gare/police';
-import { Tableau, mesuresDuTableau } from '@/dessin/gare/Tableau';
+import { Tableau } from '@/dessin/gare/Tableau';
 import { moment } from '@/dessin/gare/temps';
 import { useHorloge } from '@/dessin/horloge';
 import { enregistrer } from '@/dessin/train/pinceau';
@@ -22,8 +22,6 @@ import { Ciel, Lune } from './Ciel';
 import { arrivee } from './temps';
 import { Voyageur } from './Voyageur';
 
-/** Haut du tableau sous l'encoche : la ligne du titre et du retour passe au-dessus. */
-export const HAUT_DU_TABLEAU = 60;
 const LAMPADAIRES = [0.16, 0.45, 0.74] as const;
 /** Heure affichée par l'horloge tant que le voyageur choisit, en minutes. */
 const APRES_MIDI = 17 * 60 + 10;
@@ -58,7 +56,7 @@ export const Gare = memo(function Gare({ largeur, hauteur, marges, reduit, nuits
   const hautDuTableau = marges.top + HAUT_DU_TABLEAU;
   const tableau = mesuresDuTableau(largeur);
   const sousLeTableau = hautDuTableau + tableau.h;
-  const arche = sousLeTableau + 58;
+  const arche = niveauDeLArche(largeur, marges);
   const cielLibre = quai - sousLeTableau;
   const rayon = Math.min(36, cielLibre * 0.125);
 
@@ -80,23 +78,24 @@ export const Gare = memo(function Gare({ largeur, hauteur, marges, reduit, nuits
 
   // Le décor entre par la droite, comme poussé sur une scène ; la marquise et ce qui y pend descendent des cintres.
   const fondu = useDerivedValue(() => (reduit ? entree.get() : 1));
-  const e = (debut: number, fin: number) => {
+  // `entree` se lit dans chaque valeur dérivée : cachée dans une fonction, elle ne la ferait pas recalculer.
+  const e = (avancee: number, debut: number, fin: number) => {
     'worklet';
-    return reduit ? 1 : arrivee(entree.get(), debut, fin);
+    return reduit ? 1 : arrivee(avancee, debut, fin);
   };
   // Quand la vue bascule au-dessus du train, la gare s'écarte : le haut monte, le quai descend.
   const ecart = useDerivedValue(() => (reduit ? 0 : doux(moment(sortie.get(), 'bascule'))));
-  const fond = useDerivedValue(() => [{ translateX: (1 - doux(e(0, 0.75))) * (largeur + 30) }]);
-  const lieuDesToits = useDerivedValue(() => [{ translateX: (1 - sortieDouce(e(0.2, 1.1))) * largeur * 0.5 }, { translateY: horizon - 10 + 120 * ecart.get() }]);
-  const lieuDuQuai = useDerivedValue(() => [{ translateX: (1 - sortieDouce(e(0.1, 0.95))) * largeur * 1.5 }, { translateY: quai + ecart.get() * (profondeur + 60) }]);
-  const haut = useDerivedValue(() => [{ translateY: (rebond(e(0.4, 1.05), 0.9) - 1) * (arche + 70) - ecart.get() * (arche + 200) }]);
+  const fond = useDerivedValue(() => [{ translateX: (1 - doux(e(entree.get(), 0, 0.75))) * (largeur + 30) }]);
+  const lieuDesToits = useDerivedValue(() => [{ translateX: (1 - sortieDouce(e(entree.get(), 0.2, 1.1))) * largeur * 0.5 }, { translateY: horizon - 10 + 120 * ecart.get() }]);
+  const lieuDuQuai = useDerivedValue(() => [{ translateX: (1 - sortieDouce(e(entree.get(), 0.1, 0.95))) * largeur * 1.5 }, { translateY: quai + ecart.get() * (profondeur + 60) }]);
+  const haut = useDerivedValue(() => [{ translateY: (rebond(e(entree.get(), 0.4, 1.05), 0.9) - 1) * (arche + 70) - ecart.get() * (arche + 200) }]);
   const lieuDuTableau = useDerivedValue(() => [
     { translateX: tableau.x },
-    { translateY: hautDuTableau + (rebond(e(0.6, 1.2), 1.3) - 1) * (hautDuTableau + tableau.h + 80) - ecart.get() * (arche + 200) },
+    { translateY: hautDuTableau + (rebond(e(entree.get(), 0.6, 1.2), 1.3) - 1) * (hautDuTableau + tableau.h + 80) - ecart.get() * (arche + 200) },
   ]);
   const xHorloge = Math.max(64, largeur * 0.2);
   const lieuDeLHorloge = useDerivedValue(() => {
-    const t = e(0.7, 1.35);
+    const t = e(entree.get(), 0.7, 1.35);
     // Elle finit d'arriver en se balançant au bout de sa tige.
     const balance = reduit ? 0 : 0.2 * Math.sin(t * 9) * (1 - t);
     return [
@@ -131,7 +130,7 @@ export const Gare = memo(function Gare({ largeur, hauteur, marges, reduit, nuits
   return (
     <Canvas style={StyleSheet.absoluteFill}>
       <Group opacity={fondu}>
-        <Group transform={fond}>
+        <Group>
           <Ciel largeur={largeur} horizon={horizon} obscurite={obscurite} horloge={horloge} />
           <Lune nuits={nuits} position={position} obscurite={obscurite} largeur={largeur} haut={sousLeTableau + cielLibre * 0.3} horizon={horizon} />
           <Group transform={lieuDesToits}>

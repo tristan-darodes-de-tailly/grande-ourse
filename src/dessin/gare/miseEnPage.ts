@@ -1,5 +1,6 @@
 import { zoomEntier, type Zone } from '../voiture/geometrie';
 import { HAUTEUR, PORTE } from '../train/profil';
+import { PAR_RANGEE } from './palettes';
 
 export interface Marges {
   top: number;
@@ -25,3 +26,18 @@ export function trainAQuai(largeur: number, hauteur: number, marges: Marges) {
   const zoom = zoomEntier(zoneDeLaVoiture(largeur, hauteur, marges));
   return { zoom, toit: niveauDuQuai(hauteur, marges) + 8 - HAUTEUR * zoom, arret: PORTE - (0.28 * largeur) / zoom };
 }
+
+/** Haut du tableau des départs, sous la ligne du titre, et hauteur où l'arche de la marquise rejoint les colonnes. */
+export const HAUT_DU_TABLEAU = 60;
+export const niveauDeLArche = (largeur: number, marges: Marges) => marges.top + HAUT_DU_TABLEAU + mesuresDuTableau(largeur).h + 58;
+
+/** Dimensions du tableau à palettes pour une largeur d'écran. */
+export function mesuresDuTableau(largeur: number) {
+  const l = largeur - 28;
+  const pas = (l - 2 * MARGE_DU_TABLEAU) / (PAR_RANGEE + 1.3);
+  const haut = pas * 1.44;
+  const rangee = TITRE_DU_TABLEAU + haut + 7;
+  return { x: 14, l, pas, haut, rangee, h: 2 * rangee + 12 };
+}
+export const MARGE_DU_TABLEAU = 12;
+export const TITRE_DU_TABLEAU = 15;

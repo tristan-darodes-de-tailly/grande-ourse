@@ -5,24 +5,14 @@ import { ReduceMotion, useAnimatedReaction, useDerivedValue, useSharedValue, wit
 
 import { mettreEnImage } from '../images';
 import { enregistrer } from '../train/pinceau';
-import { COLONNES_DE_LETTRES, MOTS, PALETTES, PAR_RANGEE, TAMBOUR, chute, composer, type Partition } from './palettes';
+import { MARGE_DU_TABLEAU as MARGE, TITRE_DU_TABLEAU as TITRE, mesuresDuTableau } from './miseEnPage';
+import { COLONNES_DE_LETTRES, MOTS, PALETTES, TAMBOUR, chute, composer, type Partition } from './palettes';
 import { usePolice } from './police';
 
-const MARGE = 12;
-const TITRE = 15;
 const TITRES = [
   ['DESTINATION', 'DÉPART', 'VOIE'],
   ['NUIT DU', 'DÈS', 'VOY.'],
 ] as const;
-
-/** Dimensions du tableau pour une largeur d'écran. */
-export function mesuresDuTableau(largeur: number) {
-  const l = largeur - 28;
-  const pas = (l - 2 * MARGE) / (PAR_RANGEE + 1.3);
-  const haut = pas * 1.44;
-  const rangee = TITRE + haut + 7;
-  return { x: 14, l, pas, haut, rangee, h: 2 * rangee + 12 };
-}
 
 interface Props {
   largeur: number;

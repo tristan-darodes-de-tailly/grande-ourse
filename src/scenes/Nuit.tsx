@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import { vibrer } from '@/composants/vibrer';
 import { borner, doux, partie, rebond, sortieDouce } from '@/dessin/calculs';
-import { PANNEAU_NUIT } from '@/dessin/gare/miseEnPage';
+import { PANNEAU_NUIT, niveauDuQuai, type Marges } from '@/dessin/gare/miseEnPage';
 import { caseEn, enLettres } from '@/dessin/gare/palettes';
 import { moment } from '@/dessin/gare/temps';
 import { libelleLong, majoration, nuitsAVenir } from '@/domaine/calendrier';
@@ -23,15 +23,45 @@ import { textes } from '@/theme/textes';
 import type { Passage, ProprietesDeScene } from './contrat';
 import { Gare } from './nuit/Gare';
 import { Reglette } from './nuit/Reglette';
+import { Rideau } from './nuit/Rideau';
 import { ARRIVEE, arrivee } from './nuit/temps';
 
 export const PASSAGE: Passage = ARRIVEE;
 
 const VOIES: Record<Ville, number> = { vienne: 7, berlin: 4, venise: 9, rome: 2, barcelone: 5, copenhague: 3, prague: 6 };
+/** Le temps qu'il faut à la toile du quai pour paraître après son montage, en millisecondes. */
+const ATTENTE = 120;
 const MARCHE = { duration: 1900, easing: Easing.linear, reduceMotion: ReduceMotion.Never } as const;
 
-export function Nuit({ entree, sortie, active, largeur, hauteur, ville, reduit, continuer, revenir }: ProprietesDeScene) {
+/**
+ * La scène se monte en trois temps : le rideau d'abord, si léger qu'il part avec le doigt, puis le quai, puis les commandes.
+ * Au retour de la voiture, tout est là d'emblée.
+ */
+export function Nuit(proprietes: ProprietesDeScene) {
+  const { entree, sortie, active, largeur, hauteur, reduit } = proprietes;
   const marges = useSafeAreaInsets();
+  const [auRetour] = useState(() => sortie.get() > 0);
+  const [pret, setPret] = useState(auRetour);
+  // Monter le quai fige l'écran un instant : on attend que le rideau soit presque en place, où cela ne se voit pas.
+  useEffect(() => {
+    const attente = setTimeout(() => setPret(true), 220);
+    return () => clearTimeout(attente);
+  }, []);
+  return (
+    <View style={styles.plein} pointerEvents={active ? 'auto' : 'none'} collapsable={false}>
+      <Rideau entree={entree} largeur={largeur} horizon={niveauDuQuai(hauteur, marges) - 12} reduit={reduit} />
+      {pret ? <SurLeQuai {...proprietes} marges={marges} auRetour={auRetour} /> : null}
+    </View>
+  );
+}
+
+function SurLeQuai({ entree: passage, sortie, active, largeur, hauteur, ville, reduit, continuer, revenir, marges, auRetour }: ProprietesDeScene & { marges: Marges; auRetour: boolean }) {
+  // Le quai compte son arrivée à partir du moment où il est monté : un téléphone lent n'en perd pas le début.
+  const propre = useSharedValue(auRetour ? 1 : 0);
+  const entree = useDerivedValue(() => Math.min(propre.get(), passage.get()));
+  useEffect(() => {
+    if (!auRetour) propre.set(withDelay(ATTENTE, withTiming(1, { duration: 1000 * PASSAGE.aller, easing: Easing.linear, reduceMotion: ReduceMotion.Never }), ReduceMotion.Never));
+  }, [auRetour, propre]);
   const destination = DESTINATIONS[ville];
   const cle = useParcours((p) => p.nuit);
   const voyageurs = useParcours((p) => p.voyageurs);
@@ -66,7 +96,12 @@ export function Nuit({ entree, sortie, active, largeur, hauteur, ville, reduit, 
     });
   }, [destination, nuits, ville]);
 
-  const [auRetour] = useState(() => sortie.get() > 0);
+  const [commande, setCommande] = useState(auRetour);
+  useEffect(() => {
+    const attente = setTimeout(() => setCommande(true), 550);
+    return () => clearTimeout(attente);
+  }, []);
+
   const position = useSharedValue(choisie);
   const veillee = useSharedValue(0);
   const combien = useSharedValue(voyageurs);
@@ -103,7 +138,7 @@ export function Nuit({ entree, sortie, active, largeur, hauteur, ville, reduit, 
   useEffect(() => {
     const n = useParcours.getState().voyageurs;
     if (auRetour) for (let i = 0; i < n; i += 1) presences[i]?.set(1);
-    else faireVenir(0, n, entree.get() < 0.9 ? 850 : 200);
+    else faireVenir(0, n, ATTENTE + 850);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule fois, à l'arrivée sur le quai
   }, []);
 
@@ -138,7 +173,7 @@ export function Nuit({ entree, sortie, active, largeur, hauteur, ville, reduit, 
   const lune = nuit ? phaseDeLaLune(nuit.annee, nuit.mois, nuit.jour).nom : '';
   const total = nuit ? prixDuSiege(choisie, voyageurs) : 0;
   return (
-    <View style={styles.plein} pointerEvents={active ? 'auto' : 'none'} collapsable={false}>
+    <>
       <Gare
         largeur={largeur}
         hauteur={hauteur}
@@ -172,6 +207,7 @@ export function Nuit({ entree, sortie, active, largeur, hauteur, ville, reduit, 
         </Text>
       </Animated.View>
 
+      {commande ? (
       <Animated.View style={[styles.panneau, { height: PANNEAU_NUIT + marges.bottom, paddingBottom: marges.bottom + 14 }, panneau]}>
         <Animated.View style={[styles.commandes, commandes]}>
           <Text style={[textes.petit, styles.legende]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
@@ -200,7 +236,8 @@ export function Nuit({ entree, sortie, active, largeur, hauteur, ville, reduit, 
           </Pressable>
         </Animated.View>
       </Animated.View>
-    </View>
+      ) : null}
+    </>
   );
 }
 

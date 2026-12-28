@@ -15,6 +15,8 @@ const TEINTES = [
   ['#F9B489', '#F4A26C', '#4A3568'],
 ] as const;
 
+export const CIEL_DU_SOIR = TEINTES.map((t) => t[0]) as [string, string, string, string];
+
 const NOMBRE = 90;
 function etoiles(largeur: number, horizon: number, graine: number): SkPath {
   const tirer = hasard(graine);
