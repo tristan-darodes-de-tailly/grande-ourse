@@ -64,6 +64,8 @@ export function Voyage({ entree, active, largeur, hauteur, ville, reduit, reveni
   const v = vitre(largeur, hauteur, marges.top, marges.bottom);
   const train = fenetreDuTrain(largeur, hauteur);
   const course = largeur - 2 * BORD;
+  // Les deux boutons de l'arrivée tiennent côte à côte, chacun sur une ligne, jusqu'aux écrans de 320 points.
+  const corpsDesBoutons = largeur < 340 ? 12 : largeur < 380 ? 13 : 15;
   /** En attendant que la toile soit peinte, la vitre a déjà la couleur du ciel. */
   const cielDuDepart = useMemo(() => teinteDuCiel(depart), [depart]);
 
@@ -315,12 +317,12 @@ export function Voyage({ entree, active, largeur, hauteur, ville, reduit, reveni
           </Animated.View>
           <Animated.View style={[styles.boutons, bouton]} pointerEvents={arrive ? 'auto' : 'none'} accessibilityElementsHidden={!arrive} importantForAccessibility={arrive ? 'auto' : 'no-hide-descendants'}>
             <Pressable style={[styles.bouton, styles.second]} onPress={() => scheduleOnUI(finir, false)} accessibilityRole="button" accessibilityLabel="Revenir à la carte">
-              <Text style={[corps('texteFort', 15), styles.clair, styles.centre]} maxFontSizeMultiplier={1.15}>
+              <Text style={[corps('texteFort', corpsDesBoutons), styles.clair, styles.centre]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
                 Revenir à la carte
               </Text>
             </Pressable>
             <Pressable style={styles.bouton} onPress={() => scheduleOnUI(finir, true)} accessibilityRole="button" accessibilityLabel="Voir mon étoile dans le carnet">
-              <Text style={[corps('texteFort', 15), styles.sombre, styles.centre]} maxFontSizeMultiplier={1.15}>
+              <Text style={[corps('texteFort', corpsDesBoutons), styles.sombre, styles.centre]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
                 Voir mon étoile
               </Text>
             </Pressable>
@@ -420,7 +422,7 @@ const styles = StyleSheet.create({
   invite: { position: 'absolute', left: 0, right: 0 },
   boutons: { flexDirection: 'row', gap: 10 },
   second: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: voile(couleurs.creme, 0.6) },
-  bouton: { flex: 1, minHeight: 56, paddingHorizontal: 8, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: couleurs.or },
+  bouton: { flex: 1, minHeight: 56, paddingHorizontal: 4, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: couleurs.or },
   bonjour: { position: 'absolute', left: 0, right: 0, top: 26, alignItems: 'center' },
   lettres: { flexDirection: 'row' },
   lettre: { color: couleurs.nuit, paddingHorizontal: 5, marginHorizontal: -5 },
