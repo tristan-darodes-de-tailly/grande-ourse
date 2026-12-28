@@ -1,5 +1,6 @@
 import type { Ville } from '@/domaine/destinations';
 
+import * as barcelone from './barcelone';
 import * as berlin from './berlin';
 import type { Crayon } from './crayon';
 import * as rome from './rome';
@@ -9,5 +10,5 @@ import * as vienne from './vienne';
 /** Une ville se dessine en trois plans, du plus lointain au plus proche. */
 export type Dessin = Record<'lointain' | 'milieu' | 'premier', (c: Crayon) => void>;
 
-// À dessiner : barcelone, copenhague, prague.
-export const DESSINS: Partial<Record<Ville, Dessin>> = { vienne, venise, berlin, rome };
+// À dessiner : copenhague, prague.
+export const DESSINS: Partial<Record<Ville, Dessin>> = { vienne, venise, berlin, rome, barcelone };

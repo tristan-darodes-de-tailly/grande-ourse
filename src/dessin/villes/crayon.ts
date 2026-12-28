@@ -196,10 +196,10 @@ export class Crayon {
     }
   }
 
-  /** Toits lointains : une ligne brisée, presque sans fenêtres. */
-  toitsLointains(base: number, hMin: number, hMax: number) {
+  /** Toits lointains : une ligne brisée, presque sans fenêtres ; `fin` l'arrête avant le bord, devant la mer. */
+  toitsLointains(base: number, hMin: number, hMax: number, fin = LARGE) {
     let x = -LARGE;
-    while (x < LARGE) {
+    while (x < fin) {
       const l = 12 + this.tirer() * 24;
       const h = hMin + this.tirer() * (hMax - hMin);
       this.rect(x, base - h, l + 1, h, this.tons.corps);
