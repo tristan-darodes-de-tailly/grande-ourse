@@ -50,6 +50,18 @@ export function chute(suite: readonly number[], i: number, temps: number): { de:
   return { de, vers: suite[rang + 1] ?? de, t: rang + 1 < suite.length ? n - rang : 0 };
 }
 
+/** Les palettes au repos sous forme d'un nombre par état, un chiffre binaire par palette : `parties` a commencé à tomber, `posees` a fini. */
+export function etats(suites: readonly number[][], temps: number, posees: boolean): number {
+  'worklet';
+  let somme = 0;
+  for (let i = 0; i < suites.length; i += 1) {
+    const chutes = (suites[i]?.length ?? 1) - 1;
+    const depuis = temps - retard(i);
+    if (posees ? depuis >= chutes * CHUTE || chutes === 0 : depuis > 0 || chutes === 0) somme += 2 ** i;
+  }
+  return somme;
+}
+
 /** La partition qui mène de ce qu'on voit à un autre texte. Une palette déjà bonne ne bouge pas. */
 export function composer(avant: Partition, temps: number, cible: readonly number[]): Partition {
   'worklet';

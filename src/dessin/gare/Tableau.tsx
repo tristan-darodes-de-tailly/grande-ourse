@@ -6,7 +6,7 @@ import { ReduceMotion, useAnimatedReaction, useDerivedValue, useSharedValue, wit
 import { mettreEnImage } from '../images';
 import { enregistrer } from '../train/pinceau';
 import { MARGE_DU_TABLEAU as MARGE, TITRE_DU_TABLEAU as TITRE, mesuresDuTableau } from './miseEnPage';
-import { COLONNES_DE_LETTRES, MOTS, PALETTES, TAMBOUR, chute, composer, type Partition } from './palettes';
+import { COLONNES_DE_LETTRES, MOTS, PALETTES, TAMBOUR, chute, composer, etats, type Partition } from './palettes';
 import { usePolice } from './police';
 
 const TITRES = [
@@ -103,42 +103,66 @@ export function Tableau({ largeur, texte, dejaEcrit }: Props) {
   }, [m]);
 
   const [l, h] = [m.pas - 2, m.haut];
-  // Un seul élément animé pour les trente-deux palettes : chacune se découpe dans l'image du tambour.
-  const palettes = useDerivedValue(() => {
+  const encre = useMemo(() => Skia.Paint(), []);
+  // Deux dessins : les palettes posées, refait seulement quand l'une d'elles part ou arrive, et celles qui tombent, refait à chaque image.
+  const parties = useDerivedValue(() => etats(partition.get().suites, temps.get(), false));
+  const posees = useDerivedValue(() => etats(partition.get().suites, temps.get(), true));
+  // L'image se lit dans chaque valeur dérivée : cachée ici, elle ne les ferait pas recalculer.
+  const dessiner = (image: SkImage | null, tracer: (moitie: (lettre: number, bas: boolean, lieu: { x: number; y: number }, y: number, hauteur: number) => void) => void) => {
+    'worklet';
     const enregistreur = Skia.PictureRecorder();
     const toile = enregistreur.beginRecording(Skia.XYWHRect(0, 0, m.l, m.h));
-    const image = lettres.get();
     if (image) {
-      const encre = Skia.Paint();
-      const { suites } = partition.get();
-      const t = temps.get();
-      const moitie = (lettre: number, bas: boolean, x: number, y: number, hauteur: number) => {
+      tracer((lettre, bas, lieu, y, hauteur) => {
         toile.drawImageRect(
           image,
           Skia.XYWHRect((lettre % COLONNES_DE_LETTRES) * lp, Math.floor(lettre / COLONNES_DE_LETTRES) * hp + (bas ? hp / 2 : 0), lp, hp / 2),
-          Skia.XYWHRect(x, y, l, hauteur),
+          Skia.XYWHRect(lieu.x, lieu.y + y, l, hauteur),
           encre,
         );
-      };
-      for (let i = 0; i < cases.length; i += 1) {
-        const lieu = cases[i];
-        if (!lieu) continue;
-        const { de, vers, t: f } = chute(suites[i] ?? [0], i, t);
-        const { x, y } = lieu;
-        moitie(vers, false, x, y, h / 2);
-        moitie(de, true, x, y + h / 2, h / 2);
-        // La palette qui tombe : le haut de l'ancienne lettre se replie, puis le bas de la nouvelle se déplie.
-        if (f > 0 && f < 0.5) moitie(de, false, x, y + h * f, h * (0.5 - f));
-        else if (f >= 0.5) moitie(vers, true, x, y + h / 2, h * (f - 0.5));
-      }
+      });
     }
     return enregistreur.finishRecordingAsPicture();
+  };
+  const auRepos = useDerivedValue(() => {
+    const { suites } = partition.get();
+    const [enRoute, finies] = [parties.get(), posees.get()];
+    return dessiner(lettres.get(), (moitie) => {
+      'worklet';
+      for (let i = 0; i < cases.length; i += 1) {
+        const [lieu, suite] = [cases[i], suites[i]];
+        const finie = Math.floor(finies / 2 ** i) % 2 === 1;
+        if (!lieu || !suite || (!finie && Math.floor(enRoute / 2 ** i) % 2 === 1)) continue;
+        const lettre = (finie ? suite[suite.length - 1] : suite[0]) ?? 0;
+        moitie(lettre, false, lieu, 0, h / 2);
+        moitie(lettre, true, lieu, h / 2, h / 2);
+      }
+    });
+  });
+  const enChute = useDerivedValue(() => {
+    const { suites } = partition.get();
+    const t = temps.get();
+    const [enRoute, finies] = [parties.get(), posees.get()];
+    return dessiner(lettres.get(), (moitie) => {
+      'worklet';
+      for (let i = 0; i < cases.length; i += 1) {
+        const lieu = cases[i];
+        if (!lieu || Math.floor(finies / 2 ** i) % 2 === 1 || Math.floor(enRoute / 2 ** i) % 2 === 0) continue;
+        const { de, vers, t: f } = chute(suites[i] ?? [0], i, t);
+        moitie(vers, false, lieu, 0, h / 2);
+        moitie(de, true, lieu, h / 2, h / 2);
+        // La palette qui tombe : le haut de l'ancienne lettre se replie, puis le bas de la nouvelle se déplie.
+        if (f < 0.5) moitie(de, false, lieu, h * f, h * (0.5 - f));
+        else moitie(vers, true, lieu, h / 2, h * (f - 0.5));
+      }
+    });
   });
 
   return (
     <Group>
       <Picture picture={cadre} />
-      <Picture picture={palettes} />
+      <Picture picture={auRepos} />
+      <Picture picture={enChute} />
     </Group>
   );
 }
