@@ -1,5 +1,5 @@
 import { Canvas, Circle, Group, Image, Line, LinearGradient, Rect, Skia, vec } from '@shopify/react-native-skia';
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { ReduceMotion, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -8,7 +8,7 @@ import { scheduleOnUI } from 'react-native-worklets';
 
 import { borner, partie, sortieDouce } from '@/dessin/calculs';
 import { useHorloge } from '@/dessin/horloge';
-import { preparerVille } from '@/dessin/villes';
+import { preparerVille, retenir } from '@/dessin/villes';
 import { HAUT, LARGE, TONS } from '@/dessin/villes/crayon';
 import { DESTINATIONS, type Ville } from '@/domaine/destinations';
 import { couleurs, voile } from '@/theme/couleurs';
@@ -166,7 +166,11 @@ interface ToileProps {
 /** Tout le dessin de la scène. Mémorisé : un rendu de plus réenregistrerait la toile entière, en plein passage. */
 const Toile = memo(function Toile({ ville, largeur, hauteur, horizon, course, hautDeLune, reduit, entree, doigt, fiche, pointFilant, etoileFilante }: ToileProps) {
   const echelle = echelleDeLaVille(largeur, hauteur);
-  const [lointain, milieu, premier] = preparerVille(ville, echelle);
+  // Ville touchée avant d'avoir été dessinée d'avance : ses trois plans se fabriquent l'un après l'autre, le temps de la plongée.
+  const plans = preparerVille(ville, echelle, 70);
+  // Affichées ici, ses images ne seront pas libérées tant que la scène est là.
+  useEffect(() => retenir(plans), [plans]);
+  const [lointain, milieu, premier] = plans;
   const horloge = useHorloge();
   const fond = useDerivedValue(() => partie(entree.get(), s(0.66), s(0.98)));
   const fondu = useDerivedValue(() => (reduit ? partie(entree.get(), s(0.5), s(1)) : 1));

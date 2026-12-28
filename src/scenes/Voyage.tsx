@@ -8,7 +8,7 @@ import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import { vibrer } from '@/composants/vibrer';
 import { borner, partie, rebond } from '@/dessin/calculs';
-import { preparerVille } from '@/dessin/villes';
+import { preparerVille, retenir } from '@/dessin/villes';
 import type { Plan } from '@/dessin/villes';
 import { nuitDepuisCle } from '@/domaine/calendrier';
 import { arretsDe, DESTINATIONS, dureeDuTrajet } from '@/domaine/destinations';
@@ -143,6 +143,7 @@ export function Voyage({ entree, active, largeur, hauteur, ville, reduit, reveni
     const plusTard = setTimeout(() => setPlans(preparerVille(ville, echelle, 160)), reduit ? 0 : PASSAGE.aller * 1000 + 1100);
     return () => clearTimeout(plusTard);
   }, [echelle, reduit, ville]);
+  useEffect(() => (plans ? retenir(plans) : undefined), [plans]);
 
   const prendre = () => {
     'worklet';

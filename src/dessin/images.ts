@@ -20,3 +20,13 @@ function peindre(cible: SharedValue<SkImage | null>, dessin: SkPicture, largeur:
 export function mettreEnImage(cible: SharedValue<SkImage | null>, dessin: SkPicture, largeur: number, hauteur: number) {
   scheduleOnUI(peindre, cible, dessin, Math.ceil(largeur), Math.ceil(hauteur));
 }
+
+/** Rend la mémoire d'une image que plus rien n'affiche. */
+export function libererImage(cible: SharedValue<SkImage | null>) {
+  scheduleOnUI(() => {
+    'worklet';
+    const image = cible.get();
+    cible.set(null);
+    image?.dispose();
+  });
+}
