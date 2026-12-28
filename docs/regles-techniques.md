@@ -54,7 +54,14 @@ Interdits : un objet ordinaire qui sert de boîte à drapeaux entre React et les
 
 - Expo Router. Le parcours de réservation tient sur **une seule adresse** ; ses étapes sont un état, pas des pages. « Mes billets » et « Le carnet » sont deux pages ordinaires.
 - Une scène par fichier dans `src/scenes/`. Une scène reçoit ses valeurs partagées d'entrée et de sortie et ne connaît pas ses voisines. Un chef de scène (`src/scenes/Scenographe.tsx`) monte la scène courante et celle vers laquelle on passe, et rien d'autre.
-- Chaque étape s'ouvre directement par une adresse, pour pouvoir la filmer sans rejouer tout le parcours : `/?etape=voiture&ville=vienne&voyageurs=2`.
+- Le contrat d'une scène est dans `src/scenes/contrat.ts` :
+  - `entree` va de 0 à 1 pendant qu'on arrive sur la scène, `sortie` de 0 à 1 pendant que la suivante arrive ; au retour, elles reculent. Les deux avancent à vitesse constante : la scène y applique ses propres courbes.
+  - le fichier de la scène exporte aussi `PASSAGE` : la durée de son arrivée (`aller`) et de son départ en arrière (`retour`), en secondes. `src/scenes/registre.ts` relie étapes, scènes et durées.
+  - `continuer` passe à l'étape suivante. C'est une fonction du fil d'affichage : un geste l'appelle directement, un bouton React écrit `scheduleOnUI(continuer)`. `revenir` est une fonction React ordinaire.
+- Ce que le voyageur a choisi vit dans `src/etat/parcours.ts` (`useParcours`) : ville, nuit, voyageurs, confort, places, options, billet. Une scène lit ce dont elle a besoin par sélecteur (`useParcours((p) => p.voyageurs)`) et n'écrit que par les actions du magasin. `prixDe` rend le prix de la réservation en cours.
+- Chaque étape s'ouvre directement par une adresse, avec ce qui a été choisi avant elle, pour pouvoir la filmer sans rejouer tout le parcours : `/?etape=cabine&ville=vienne&nuit=2027-01-08&voyageurs=2&confort=couchette&places=23,24&options=velo,animal`.
+- Une vibration passe par `vibrer` (`src/composants/vibrer.ts`), muette sur le web.
+- Un dessin fixe et lourd (une ville) se regarde aussi sans téléphone : `VILLE=rome npm run ville` l'écrit dans `.expo/rendu/rome.png`.
 - Le métier (prix, horaires, phases de la lune, places libres) vit dans `src/domaine/`, sans dépendance à React, et se teste avec Vitest.
 - Les billets sont enregistrés sur l'appareil (AsyncStorage) avec un numéro de version et une fonction qui remet d'aplomb des données abîmées. Rien d'autre n'est enregistré. Aucun appel réseau.
 - Le retour (bouton ou geste du système) rejoue le passage à l'envers.
@@ -62,7 +69,7 @@ Interdits : un objet ordinaire qui sert de boîte à drapeaux entre React et les
 
 ## 7. Dépendances
 
-Celles d'Expo Go pour ce SDK, et rien qui demande un module natif en plus : `@shopify/react-native-skia`, `react-native-reanimated`, `react-native-worklets`, `react-native-gesture-handler`, `expo-haptics`, `expo-font`, `zustand`, AsyncStorage, des polices `@expo-google-fonts/*`. Pas de bibliothèque 3D. Toute autre dépendance se justifie par écrit dans le message du commit qui l'ajoute.
+Celles d'Expo Go pour ce SDK, et rien qui demande un module natif en plus : `@shopify/react-native-skia`, `react-native-reanimated`, `react-native-worklets`, `react-native-gesture-handler`, `expo-haptics`, `expo-font`, `zustand`, AsyncStorage, des polices `@expo-google-fonts/*`, `uqr` (calcule en JavaScript les cases du code à scanner du billet). Pas de bibliothèque 3D. Toute autre dépendance se justifie par écrit dans le message du commit qui l'ajoute.
 
 ## 8. Contenu
 
