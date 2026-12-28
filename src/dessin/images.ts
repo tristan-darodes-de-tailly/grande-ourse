@@ -7,12 +7,13 @@ const SUR_LE_WEB = Platform.OS === 'web';
 
 function peindre(cible: SharedValue<SkImage | null>, dessin: SkPicture, largeur: number, hauteur: number) {
   'worklet';
-  const surface = Skia.Surface.MakeOffscreen(largeur, hauteur);
+  // Dans un navigateur, chaque surface graphique hors écran garde un contexte WebGL : au bout de seize, la carte disparaissait.
+  const surface = SUR_LE_WEB ? Skia.Surface.Make(largeur, hauteur) : Skia.Surface.MakeOffscreen(largeur, hauteur);
   if (!surface) return;
   surface.getCanvas().drawPicture(dessin);
   surface.flush();
   const image = surface.makeImageSnapshot();
-  // Dans un navigateur, chaque toile a son propre contexte : une image restée sur la carte graphique n'y serait pas lisible.
+  // Chaque toile y a son propre contexte : l'image doit rester en mémoire ordinaire pour que toutes la lisent.
   cible.set(SUR_LE_WEB ? image.makeNonTextureImage() : image);
 }
 
