@@ -110,6 +110,9 @@ export function Compostage({ entree, sortie, active, largeur, hauteur, reduit, c
     scheduleOnRN(emettre);
   };
 
+  // Pour un lecteur d'écran. Une seule fonction pour toute la scène : le billet ne se redessine pas à cause d'elle.
+  const [activer] = useState(() => () => scheduleOnUI(composter));
+
   const glisser = usePanGesture({
     enabled: active,
     minDistance: 3,
@@ -233,10 +236,8 @@ export function Compostage({ entree, sortie, active, largeur, hauteur, reduit, c
           <View style={[styles.passe, { top: imprimante, height: decoupe ? fente - imprimante : hauteur }, !decoupe && styles.visible]} pointerEvents="none">
             <Animated.View
               style={[{ position: 'absolute', left: (largeur - largeurBillet) / 2, top: repos - imprimante }, papier]}
-              accessibilityActions={composte ? [] : [{ name: 'activate', label: 'Composter' }]}
-              onAccessibilityAction={() => scheduleOnUI(composter)}
             >
-              {monte < 3 ? null : <BilletImprime billet={billet} largeur={largeurBillet} composte={composte} frappe={frappe} />}
+              {monte < 3 ? null : <BilletImprime billet={billet} largeur={largeurBillet} composte={composte} frappe={frappe} action="Composter" activer={composte ? undefined : activer} />}
             </Animated.View>
           </View>
 

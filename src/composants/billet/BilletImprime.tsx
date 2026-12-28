@@ -22,6 +22,9 @@ interface Props {
   frappe?: SharedValue<number>;
   /** Faux : le papier, le bandeau et le trajet seulement, vite montés, pour un billet dont le reste est encore caché. */
   entier?: boolean;
+  /** Ce que fait un lecteur d'écran en activant le billet, et le nom de cette action. La fonction doit rester la même d'un rendu à l'autre. */
+  activer?: () => void;
+  action?: string;
 }
 
 /** Marge de la toile autour du papier : l'ombre portée y déborde. */
@@ -31,7 +34,7 @@ const MARGE = 8;
  * Le recto d'un billet : le trajet, la place, le total, et la souche avec son code. Il ne sait rien de la scène qui le montre ;
  * on le déplace, l'incline ou le retourne en l'enveloppant dans une vue animée.
  */
-export const BilletImprime = memo(function BilletImprime({ billet, largeur, composte, frappe, entier = true }: Props) {
+export const BilletImprime = memo(function BilletImprime({ billet, largeur, composte, frappe, entier = true, activer, action }: Props) {
   const k = largeur / GABARIT.largeur;
   const texte = useMemo(() => imprimer(billet), [billet]);
   const code = useMemo(() => (entier ? casesDuCode(texteDuCode(billet)) : null), [billet, entier]);
@@ -41,7 +44,7 @@ export const BilletImprime = memo(function BilletImprime({ billet, largeur, comp
   const lu = `Billet ${billet.numero}, de Paris à ${texte.ville}, ${texte.date}, départ ${texte.depart}, arrivée ${texte.arrivee}, voiture ${texte.voiture}, ${texte.places}, options : ${texte.options}, total ${texte.total}${composte ? ', composté' : ''}`;
 
   return (
-    <View style={{ width: largeur, height: hauteurDuBillet(largeur) }} accessible accessibilityLabel={lu}>
+    <View style={{ width: largeur, height: hauteurDuBillet(largeur) }} accessible accessibilityLabel={lu} accessibilityActions={activer ? [{ name: 'activate', label: action }] : undefined} onAccessibilityAction={activer}>
       <ToileFixe style={{ position: 'absolute', left: -MARGE * k, right: -MARGE * k, top: -MARGE * k, bottom: -MARGE * k }} pointerEvents="none">
         <Group transform={[{ scale: k }, { translateX: MARGE }, { translateY: MARGE }]}>
           <Group transform={[{ translateY: 5 }]}>
