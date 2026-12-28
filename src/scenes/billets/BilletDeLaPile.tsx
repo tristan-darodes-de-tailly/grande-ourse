@@ -1,8 +1,10 @@
-import { memo, useEffect } from 'react';
-import { StyleSheet } from 'react-native';
+import { memo, useEffect, useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 
 import { BilletImprime } from '@/composants/billet/BilletImprime';
+import { imprimer } from '@/composants/billet/contenu';
+import { auClavier } from '@/composants/clavier';
 import { borner, melanger } from '@/dessin/calculs';
 import type { Billet } from '@/domaine/billets';
 
@@ -60,11 +62,12 @@ interface Props {
   mouvements: Mouvements;
   disposition: Disposition;
   entier: boolean;
-  sortir: (rang: number) => void;
+  /** Sort ce billet de la pile, ou le retourne s'il est déjà sorti. */
+  activer: (rang: number) => void;
 }
 
 /** Un billet de la pile. Il jaillit de la poche dès qu'il est monté. */
-export const BilletDeLaPile = memo(function BilletDeLaPile({ billet, rang, mouvements: m, disposition: d, entier, sortir }: Props) {
+export const BilletDeLaPile = memo(function BilletDeLaPile({ billet, rang, mouvements: m, disposition: d, entier, activer }: Props) {
   const venu = useSharedValue(0);
   useEffect(() => {
     venu.set(withSpring(1, { mass: 1, stiffness: 110, damping: 16, reduceMotion: ReduceMotion.Never }));
@@ -76,11 +79,30 @@ export const BilletDeLaPile = memo(function BilletDeLaPile({ billet, rang, mouve
       transform: transformer(rang, venu.get(), m, d),
     };
   });
+  const lu = useMemo(() => {
+    const t = imprimer(billet);
+    return `Billet ${billet.numero}, de Paris à ${t.ville}, ${t.date}, départ ${t.depart}, arrivée ${t.arrivee}, voiture ${t.voiture}, ${t.places}, options : ${t.options}, total ${t.total}, composté`;
+  }, [billet]);
+  const agir = () => activer(rang);
+  // Un lecteur d'écran ne voit qu'un bouton : l'action est sur l'élément qu'il lit, et le papier, dessous, se tait.
   return (
-    <Animated.View renderToHardwareTextureAndroid style={[styles.billet, style]} accessibilityActions={[{ name: 'activate', label: 'Sortir ce billet' }]} onAccessibilityAction={() => sortir(rang)}>
-      <BilletImprime billet={billet} largeur={d.largeurBillet} composte entier={entier} />
+    <Animated.View
+      renderToHardwareTextureAndroid
+      style={[styles.billet, style]}
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={lu}
+      accessibilityActions={ACTIONS}
+      onAccessibilityAction={agir}
+      onAccessibilityTap={agir}
+      {...auClavier(agir)}
+    >
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+        <BilletImprime billet={billet} largeur={d.largeurBillet} composte entier={entier} />
+      </View>
     </Animated.View>
   );
 });
 
+const ACTIONS = [{ name: 'activate', label: 'Sortir ou retourner ce billet' }];
 const styles = StyleSheet.create({ billet: { position: 'absolute', left: 0, top: 0 } });
