@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
@@ -40,6 +40,9 @@ export const PASSAGE: Passage = { aller: 1.5, retour: 0.95 };
 const MONTAGE = [0, 40, 780] as const;
 /** Sans scène d'où partir (adresse directe, retour du compostage), rien ne bouge encore : tout se monte aussitôt. */
 const MONTAGE_DIRECT = [0, 40, 60] as const;
+/** L'instant où la voiture est peinte et posée, dans un cas et dans l'autre. */
+const PEINTE = 1150;
+const PEINTE_DIRECT = 420;
 /** Le trajet jusqu'au râtelier, le mouvement vers un objet proche, et le temps passé à le regarder avant de reculer. */
 const VOYAGE = 850;
 const APPROCHE = 480;
@@ -118,10 +121,25 @@ export function Cabine({ entree, sortie, active, largeur, hauteur, ville, reduit
     return auRatelier ? VOYAGE - 330 : 90;
   };
 
+  // Une option touchée avant que la voiture soit peinte attend qu'elle le soit : son objet entre alors sous les yeux, dès le début.
+  const [peinteA] = useState(() => Date.now() + (vueAvant ? PEINTE : PEINTE_DIRECT));
+  const enAttente = useRef(new Map<Option, ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const attentes = enAttente.current;
+    return () => attentes.forEach(clearTimeout);
+  }, []);
+  const jouer = (option: Option) => {
+    const present = useParcours.getState().options.includes(option);
+    animer(objets, option, present, regarder(option, present));
+  };
+
   const basculer = (option: Option) => {
     basculerOption(option);
     const present = useParcours.getState().options.includes(option);
-    animer(objets, option, present, regarder(option, present));
+    clearTimeout(enAttente.current.get(option));
+    const reste = peinteA - Date.now();
+    if (reste > 0) enAttente.current.set(option, setTimeout(() => jouer(option), reste));
+    else jouer(option);
     pouls.set(withSequence(ReduceMotion.Never, withTiming(1, { duration: 140 }), withTiming(0, { duration: 700, easing: Easing.out(Easing.cubic) })));
     setDit(present ? DITS[option].oui || RANGEMENT[confort] : DITS[option].non);
     vibrer(present ? 'net' : 'leger');
