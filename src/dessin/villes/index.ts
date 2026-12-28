@@ -5,21 +5,15 @@ import { makeMutable, type SharedValue } from 'react-native-reanimated';
 import { VILLES, type Ville } from '@/domaine/destinations';
 
 import { mettreEnImage } from '../images';
-import * as berlin from './berlin';
 import { Crayon, HAUT, LARGE, TONS } from './crayon';
+import { DESSINS } from './dessins';
 import * as generique from './generique';
-import * as venise from './venise';
-import * as vienne from './vienne';
 
 export interface Plan {
   image: SharedValue<SkImage | null>;
   /** Fenêtres, par lots qui s'allument l'un après l'autre. */
   lots: SkPath[];
 }
-
-type Dessin = Record<'lointain' | 'milieu' | 'premier', (c: Crayon) => void>;
-// À dessiner : rome, barcelone, copenhague, prague.
-const DESSINS: Partial<Record<Ville, Dessin>> = { vienne, venise, berlin };
 
 function dessinerPlan(dessin: (c: Crayon) => void, profondeur: number, graine: number, finesse: number, attente: number): Plan {
   const enregistreur = Skia.PictureRecorder();
