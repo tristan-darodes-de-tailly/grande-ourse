@@ -212,7 +212,7 @@ export function Compostage({ entree, sortie, active, largeur, hauteur, reduit, c
 
   const cadre = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - doux(partie(entree.get(), 0.08, 0.32))) * -160 - 200 * doux(partie(sortie.get(), 0, 0.3)) }] }));
   const plateau = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - doux(partie(entree.get(), 0.2, 0.42))) * 260 + 260 * doux(partie(sortie.get(), 0, 0.3)) }] }));
-  const consigne = useAnimatedStyle(() => ({ opacity: partie(entree.get(), 0.85, 1) * (1 - partie(apres.get(), 0, 0.3)) }));
+  const consigne = useAnimatedStyle(() => ({ opacity: partie(entree.get(), 0.85, 1) * (1 - Math.max(partie(apres.get(), 0, 0.3), partie(envol.get(), 0, 0.12))) }));
   const bouton = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - rebond(partie(apres.get(), 0.35, 1), 1.6)) * 190 }] }));
   const range = useAnimatedStyle(() => {
     const t = partie(apres.get(), 0.4, 1);
