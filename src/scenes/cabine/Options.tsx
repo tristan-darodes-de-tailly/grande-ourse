@@ -55,11 +55,14 @@ export function Options({ largeur, voyageurs, choisies, basculer }: Props) {
           <Case key={o.id} option={o.id} nom={o.nom} montant={o.parVoyageur ? o.prix * voyageurs : o.prix} choisie={choisies.includes(o.id)} basculer={basculer} />
         ))}
       </View>
-      <Canvas style={styles.toile} pointerEvents="none">
-        {OPTIONS.map((o, i) => (
-          <Dessin key={o.id} rang={i} dessin={VIGNETTES[o.id]} x={case_ / 2 + i * (case_ + ECART)} choisie={choisies.includes(o.id)} />
-        ))}
-      </Canvas>
+      {/* Dans un navigateur, une toile arrête les clics même réglée pour les laisser passer : c'est la vue autour d'elle qui les laisse aux cases. */}
+      <View style={styles.toile} pointerEvents="none">
+        <Canvas style={StyleSheet.absoluteFill}>
+          {OPTIONS.map((o, i) => (
+            <Dessin key={o.id} rang={i} dessin={VIGNETTES[o.id]} x={case_ / 2 + i * (case_ + ECART)} choisie={choisies.includes(o.id)} />
+          ))}
+        </Canvas>
+      </View>
     </View>
   );
 }
