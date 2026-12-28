@@ -151,7 +151,9 @@ export function Voyage({ entree, active, largeur, hauteur, ville, reduit, reveni
     'worklet';
     attente.set(REPRISE);
     // Lâché tout près du bout, le train entre en gare.
-    if (avancement.get() > PRESQUE) avancement.set(withTiming(1, { duration: 400, ...SANS_REDUCTION }));
+    // Ailleurs, il se pose sur une minute ronde : les chiffres de l'heure ne restent pas entre deux.
+    const but = avancement.get() > PRESQUE ? 1 : Math.round(avancement.get() * duree) / duree;
+    avancement.set(withTiming(but, { duration: but === 1 ? 400 : 120, ...SANS_REDUCTION }));
     tenu.set(withTiming(0, { duration: 200, ...SANS_REDUCTION }));
   };
   const surLaReglette = usePanGesture({
@@ -201,7 +203,7 @@ export function Voyage({ entree, active, largeur, hauteur, ville, reduit, reveni
   });
   // D'abord la fenêtre seule, calée sur celle du train ; le compartiment se devine autour quand on y entre.
   const dedans = useAnimatedStyle(() => ({ opacity: reduit ? 1 : partie(entree.get(), 0.66, 0.92) }));
-  const montee = useAnimatedStyle(() => ({ opacity: commandes.get(), transform: [{ translateY: 40 * (1 - commandes.get()) }] }));
+  const montee = useAnimatedStyle(() => ({ opacity: commandes.get() * (reduit ? 1 : partie(entree.get(), 0.66, 0.92)), transform: [{ translateY: 40 * (1 - commandes.get()) }] }));
   const jour = useAnimatedStyle(() => ({ opacity: 0.5 * ciel.get().clarte }));
   const lampe = useAnimatedStyle(() => ({ opacity: ciel.get().nuit }));
   const invite = useAnimatedStyle(() => ({ opacity: 1 - borner(arrivee.get() * 4) }));
