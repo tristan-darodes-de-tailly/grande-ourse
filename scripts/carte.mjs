@@ -14,7 +14,7 @@ const racine = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const lire = (nom) => JSON.parse(readFileSync(join(racine, 'node_modules', 'world-atlas', nom), 'utf8'));
 
 const CENTRE = [10, 48];
-const CADRE = { gauche: -1950, haut: -1600, largeur: 3250, hauteur: 3350 };
+const CADRE = { gauche: -1800, haut: -1600, largeur: 3400, hauteur: 3350 };
 const TOLERANCE = 2.2;
 const ILE_MINIMALE = 90;
 
@@ -239,7 +239,7 @@ const lueurs = [...LUEURS, ...Object.values(HALTES).map((p) => [...p, 1])].map((
 const sortie = `// Fichier fabriqué par scripts/carte.mjs : ne pas le modifier à la main.
 // Contours : Natural Earth (domaine public), par world-atlas. Une unité = un kilomètre.
 
-export const CADRE = { largeur: ${CADRE.largeur}, hauteur: ${CADRE.hauteur} } as const;
+export const CADRE = { gauche: -1800, haut: -1600, largeur: 3400, hauteur: 3350 };
 
 /** Gares de départ et d'arrivée. */
 export const POSITIONS = ${JSON.stringify(villes)} as const satisfies Record<string, readonly [number, number]>;

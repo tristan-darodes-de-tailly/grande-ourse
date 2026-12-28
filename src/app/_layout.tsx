@@ -1,14 +1,36 @@
+import { DMMono_500Medium } from '@expo-google-fonts/dm-mono';
+import { Fraunces_600SemiBold, Fraunces_800ExtraBold } from '@expo-google-fonts/fraunces';
+import { Manrope_500Medium, Manrope_700Bold } from '@expo-google-fonts/manrope';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { preparerLaCarte } from '@/dessin/fondDeCarte';
+import { couleurs } from '@/theme/couleurs';
+
+void SplashScreen.preventAutoHideAsync();
+
 export default function Racine() {
+  const [chargees, erreur] = useFonts({ Fraunces_600SemiBold, Fraunces_800ExtraBold, Manrope_500Medium, Manrope_700Bold, DMMono_500Medium });
+  // Une police manquante ne doit pas laisser l'écran d'attente pour toujours : le système en prête une autre.
+  const pret = chargees || erreur !== null;
+
+  useEffect(() => {
+    preparerLaCarte();
+  }, []);
+  useEffect(() => {
+    if (pret) SplashScreen.hide();
+  }, [pret]);
+
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#0B1026' }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: couleurs.nuit }}>
       <SafeAreaProvider>
         <StatusBar style="light" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0B1026' } }} />
+        {pret ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: couleurs.nuit } }} /> : null}
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
