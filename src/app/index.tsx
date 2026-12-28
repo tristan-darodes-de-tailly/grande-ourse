@@ -1,24 +1,27 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
-import { lireAdresse } from '@/domaine/etapes';
+import { lireAdresse, type Parametres } from '@/domaine/etapes';
 import { useParcours } from '@/etat/parcours';
 import { Scenographe } from '@/scenes/Scenographe';
 
-/** Le parcours de réservation. L'adresse peut ouvrir directement une étape : `/?etape=destination&ville=vienne`. */
+/**
+ * Le parcours de réservation. L'adresse peut ouvrir directement une étape, avec ce qui a été choisi avant elle :
+ * `/?etape=voiture&ville=vienne&voyageurs=2&confort=couchette`.
+ */
 export default function Reservation() {
-  const { etape, ville } = useLocalSearchParams<{ etape?: string; ville?: string }>();
-  const commencer = () => useParcours.getState().commencer(lireAdresse({ etape, ville }));
+  const parametres = useLocalSearchParams<Parametres>();
+  const cle = JSON.stringify(parametres);
   // Avant le premier affichage : la scène demandée doit se monter d'emblée, sans passer par la carte.
-  const [adresse, setAdresse] = useState(() => {
-    commencer();
-    return `${etape}/${ville}`;
+  const [traitee, setTraitee] = useState(() => {
+    useParcours.getState().commencer(lireAdresse(parametres));
+    return cle;
   });
   useEffect(() => {
-    if (adresse === `${etape}/${ville}`) return;
-    useParcours.getState().commencer(lireAdresse({ etape, ville }));
+    if (traitee === cle) return;
+    useParcours.getState().commencer(lireAdresse(parametres));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- retient l'adresse déjà traitée
-    setAdresse(`${etape}/${ville}`);
-  }, [adresse, etape, ville]);
+    setTraitee(cle);
+  }, [cle, parametres, traitee]);
   return <Scenographe />;
 }

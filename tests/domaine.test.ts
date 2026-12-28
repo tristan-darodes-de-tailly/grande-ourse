@@ -65,7 +65,18 @@ describe('étapes', () => {
   });
   it('ramène à la carte ce qu’elle ne connaît pas', () => {
     expect(lireAdresse({ etape: 'ailleurs', ville: ['x'] })).toEqual({ etape: 'carte', ville: 'vienne' });
-    expect(lireAdresse({ etape: 'nuit' })).toEqual({ etape: 'carte', ville: 'vienne' });
+    expect(lireAdresse({ etape: 'nuit', voyageurs: '9', confort: 'yacht', nuit: 'demain', places: 'a,b', options: 'piscine' })).toEqual({ etape: 'nuit', ville: 'vienne' });
+  });
+  it('lit ce qui a été choisi avant l’étape demandée', () => {
+    expect(lireAdresse({ etape: 'voiture', ville: 'berlin', nuit: '2027-01-08', voyageurs: '2', confort: 'couchette', places: '23,24', options: 'velo,animal' })).toEqual({
+      etape: 'voiture',
+      ville: 'berlin',
+      nuit: '2027-01-08',
+      voyageurs: 2,
+      confort: 'couchette',
+      places: [23, 24],
+      options: ['velo', 'animal'],
+    });
   });
   it('sait ce qui précède', () => {
     expect(etapePrecedente('destination')).toBe('carte');
