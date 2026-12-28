@@ -19,6 +19,7 @@ const BRANCHES = Skia.PathBuilder.Make()
   .build();
 
 const HALO = [voile(couleurs.lueur, 0.75), voile(couleurs.or, 0.32), voile(couleurs.or, 0)];
+/** Bas de l'en-tête, sous l'encoche. */
 const HAUT_LISIBLE = 105;
 const X_CIEL = CONSTELLATION.map((e) => e.x);
 const Y_CIEL = CONSTELLATION.map((e) => e.y);
@@ -54,12 +55,14 @@ interface EtoileProps extends Commun {
   carte: number;
   nom: string;
   police: SkFont | null;
+  /** Hauteur de l'encoche. */
+  haut: number;
   position: SharedValue<number>;
   plongee: SharedValue<number>;
   horloge: SharedValue<number>;
 }
 
-export function Etoile({ rang, carte, nom, police, camera, entree, largeur, hauteur, position, plongee, horloge }: EtoileProps) {
+export function Etoile({ rang, carte, nom, police, camera, entree, largeur, hauteur, haut, position, plongee, horloge }: EtoileProps) {
   const point = useDerivedValue(() => placer(rang, camera.get(), entree.get(), largeur, hauteur));
   const lieu = useDerivedValue(() => [{ translateX: point.get().x }, { translateY: point.get().y }]);
   const proche = useDerivedValue(() => Math.max(0, 1 - Math.abs(position.get() - carte)));
@@ -80,7 +83,7 @@ export function Etoile({ rang, carte, nom, police, camera, entree, largeur, haut
   // Pendant la plongée, l'étoile s'efface devant les lumières de la ville qu'elle cachait.
   const presence = useDerivedValue(() => 1 - partie(plongee.get(), 0.4 * proche.get(), 0.42 + 0.16 * proche.get()));
   // Une étoile qui passe sous l'en-tête garde sa lumière mais tait son nom.
-  const lisible = useDerivedValue(() => partie(point.get().y, HAUT_LISIBLE, HAUT_LISIBLE + 40) * partie(entree.get(), 0.72, 0.9) * (0.62 + 0.38 * proche.get()) * (1 - partie(plongee.get(), 0, 0.35)));
+  const lisible = useDerivedValue(() => partie(point.get().y, haut + HAUT_LISIBLE, haut + HAUT_LISIBLE + 40) * partie(entree.get(), 0.72, 0.9) * (0.62 + 0.38 * proche.get()) * (1 - partie(plongee.get(), 0, 0.35)));
   const etiquette = useDerivedValue(() => {
     const p = proche.get();
     return [{ translateX: 16 + 12 * p }, { translateY: 5 + 2 * p }, { scale: 1 + 0.55 * p }];

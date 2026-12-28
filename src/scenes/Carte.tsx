@@ -368,6 +368,7 @@ const Toile = memo(function Toile({ largeur, hauteur, haut, hautDesCartes, camer
           entree={entree}
           largeur={largeur}
           hauteur={hauteur}
+          haut={haut}
           position={position}
           plongee={plongee}
           horloge={horloge}
