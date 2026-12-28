@@ -1,9 +1,10 @@
-import { Canvas, Group, Path } from '@shopify/react-native-skia';
+import { Group, Path } from '@shopify/react-native-skia';
 import { memo, useMemo } from 'react';
 import { StyleSheet, Text, View, type TextStyle } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
 import { borner } from '@/dessin/calculs';
+import { ToileFixe } from '@/dessin/ToileFixe';
 import { texteDuCode, type Billet } from '@/domaine/billets';
 import { couleurs, voile } from '@/theme/couleurs';
 import { corps, corpsPourTenir } from '@/theme/textes';
@@ -41,7 +42,7 @@ export const BilletImprime = memo(function BilletImprime({ billet, largeur, comp
 
   return (
     <View style={{ width: largeur, height: hauteurDuBillet(largeur) }} accessible accessibilityLabel={lu}>
-      <Canvas style={{ position: 'absolute', left: -MARGE * k, right: -MARGE * k, top: -MARGE * k, bottom: -MARGE * k }} pointerEvents="none">
+      <ToileFixe style={{ position: 'absolute', left: -MARGE * k, right: -MARGE * k, top: -MARGE * k, bottom: -MARGE * k }} pointerEvents="none">
         <Group transform={[{ scale: k }, { translateX: MARGE }, { translateY: MARGE }]}>
           <Group transform={[{ translateY: 5 }]}>
             <Path path={forme} color={voile('#05070F', 0.38)} />
@@ -63,7 +64,7 @@ export const BilletImprime = memo(function BilletImprime({ billet, largeur, comp
             <Path path={ATTENTE} style="stroke" strokeWidth={1.4} color="#C9B793" />
           )}
         </Group>
-      </Canvas>
+      </ToileFixe>
 
       <Pose k={k} x={86} y={11}>
         <Text style={[t('titre', 18, couleurs.creme), styles.serif]} maxFontSizeMultiplier={1}>Grande Ourse</Text>

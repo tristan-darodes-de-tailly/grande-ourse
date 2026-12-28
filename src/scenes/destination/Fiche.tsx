@@ -1,10 +1,11 @@
-import { Canvas, Path } from '@shopify/react-native-skia';
+import { Path } from '@shopify/react-native-skia';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { partie, rebond, sortieDouce } from '@/dessin/calculs';
+import { ToileFixe } from '@/dessin/ToileFixe';
 import { arretsDe, dureeDuTrajet, type Arret, type Destination, type Vignette } from '@/domaine/destinations';
 import { duree, heure } from '@/domaine/heures';
 import { couleurs, voile } from '@/theme/couleurs';
@@ -150,9 +151,9 @@ function CarteVignette({ vignette, rang, fiche, dessinee, serree }: { vignette: 
     <Animated.View style={[styles.vignette, serree && styles.vignetteSerree, style]}>
       <View style={[styles.dessin, serree && styles.dessinSerre]}>
         {dessinee ? (
-          <Canvas style={styles.toile}>
+          <ToileFixe style={styles.toile}>
             <Path path={iconeDe(vignette.icone)} style="stroke" strokeWidth={2.2} strokeCap="round" strokeJoin="round" color={couleurs.encre} />
-          </Canvas>
+          </ToileFixe>
         ) : null}
       </View>
       <View style={styles.texte}>

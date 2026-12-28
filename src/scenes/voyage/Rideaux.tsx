@@ -1,9 +1,10 @@
-import { Canvas, Path, Skia } from '@shopify/react-native-skia';
+import { Path, Skia } from '@shopify/react-native-skia';
 import { memo, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useDerivedValue, type SharedValue } from 'react-native-reanimated';
 
 import { doux } from '@/dessin/calculs';
+import { ToileFixe } from '@/dessin/ToileFixe';
 import { couleurs } from '@/theme/couleurs';
 
 const PLIS = 5;
@@ -59,11 +60,11 @@ function Rideau({ hauteur, pose, penche, aDroite }: { hauteur: number; pose: Sha
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: sens * -LARGE * (1 - pose.get()) }, { scaleX: sens }, { rotate: `${sens * penche.get()}deg` }] }));
   return (
     <Animated.View style={[styles.rideau, { width: LARGE, height: hauteur + 40 }, aDroite ? { right: -REVERS } : { left: -REVERS }, style]}>
-      <Canvas style={StyleSheet.absoluteFill}>
+      <ToileFixe style={StyleSheet.absoluteFill}>
         <Path path={fond} color="#A8432F" />
         <Path path={creux} color="#7E2C22" />
         <Path path={lumiere} color="#C95F46" />
-      </Canvas>
+      </ToileFixe>
     </Animated.View>
   );
 }
