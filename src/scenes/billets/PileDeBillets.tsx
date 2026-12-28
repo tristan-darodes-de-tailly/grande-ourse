@@ -10,6 +10,7 @@ import { Reflet } from '@/composants/billet/Reflet';
 import { VersoDuBillet } from '@/composants/billet/VersoDuBillet';
 import { vibrer } from '@/composants/vibrer';
 import { borner, melanger, partie, rebond, sortieDouce } from '@/dessin/calculs';
+import { preparerLePaysage } from '@/dessin/paysage';
 import { estAVenir, type Billet } from '@/domaine/billets';
 import { etoilesAllumees } from '@/domaine/carnet';
 import { lireAdresse } from '@/domaine/etapes';
@@ -263,6 +264,12 @@ export function PileDeBillets({ largeur, hauteur }: { largeur: number; hauteur: 
   const boutons = useAnimatedStyle(() => ({ opacity: borner(commandes.get() * 2), transform: [{ translateY: 70 * (1 - rebond(commandes.get(), 1.6)) }] }));
 
   const aVenir = billet !== null && estAVenir(billet, aujourdhui());
+  // Le paysage du voyage se dessine pendant qu'on regarde son billet : le train ne ralentira pas en passant.
+  useEffect(() => {
+    if (!aVenir) return;
+    const attente = setTimeout(() => preparerLePaysage(90), 2400);
+    return () => clearTimeout(attente);
+  }, [aVenir]);
   const etoiles = etoilesAllumees(tous, aujourdhui()).length;
 
   return (

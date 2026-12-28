@@ -77,7 +77,7 @@ export const BilletDeLaPile = memo(function BilletDeLaPile({ billet, rang, mouve
     };
   });
   return (
-    <Animated.View style={[styles.billet, style]} accessibilityActions={[{ name: 'activate', label: 'Sortir ce billet' }]} onAccessibilityAction={() => sortir(rang)}>
+    <Animated.View renderToHardwareTextureAndroid style={[styles.billet, style]} accessibilityActions={[{ name: 'activate', label: 'Sortir ce billet' }]} onAccessibilityAction={() => sortir(rang)}>
       <BilletImprime billet={billet} largeur={d.largeurBillet} composte entier={entier} />
     </Animated.View>
   );
