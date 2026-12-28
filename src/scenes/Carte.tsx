@@ -113,6 +113,13 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
     position.set(withTiming(rang, reglage));
   };
 
+  /** Pour un lecteur d'écran, qui active une carte sans la toucher. */
+  const activer = (rang: number) => {
+    'worklet';
+    if (rang === Math.round(position.get())) continuer();
+    else allerVers(rang, 0);
+  };
+
   const glisser = usePanGesture({
     enabled: active,
     activeOffsetX: [-8, 8],
@@ -238,13 +245,7 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
               entree={entree}
               plongee={plongee}
               presse={presse}
-              toucher={() => {
-                if (ville === d.ville) scheduleOnUI(continuer);
-                else {
-                  choisirVille(d.ville);
-                  position.set(withTiming(i, { duration: 400 }));
-                }
-              }}
+              toucher={() => scheduleOnUI(activer, i)}
               mesurer={i === 0 ? mesurer : undefined}
             />
           ))}

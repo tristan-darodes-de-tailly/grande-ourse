@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
@@ -23,7 +24,7 @@ interface Props {
 }
 
 /** Un billet couleur papier : à gauche le trajet, à droite le talon et son prix. */
-export function CarteDestination({ destination, rang, largeur, pas, position, entree, plongee, presse, toucher, mesurer }: Props) {
+function Billet({ destination, rang, largeur, pas, position, entree, plongee, presse, toucher, mesurer }: Props) {
   const style = useAnimatedStyle(() => {
     const ecart = rang - position.get();
     const loin = Math.min(1.5, Math.abs(ecart));
@@ -81,6 +82,12 @@ export function CarteDestination({ destination, rang, largeur, pas, position, en
     </Animated.View>
   );
 }
+
+/**
+ * Choisir une ville change l'état du parcours, pas les cartes : elles ne se redessinent que si leur taille change.
+ * Leurs deux fonctions ne lisent que des valeurs partagées et l'état du parcours, une ancienne version reste donc juste.
+ */
+export const CarteDestination = memo(Billet, (a, b) => a.largeur === b.largeur && a.pas === b.pas && a.destination === b.destination);
 
 // Un filet en tirets sur un seul côté devient plein sur Android : la ligne de découpe est faite de petits traits.
 const POINTS = Array.from({ length: 10 }, (_, i) => i);
