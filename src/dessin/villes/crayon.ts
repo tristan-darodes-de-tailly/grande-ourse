@@ -117,6 +117,21 @@ export class Crayon {
     this.trait(`M${cx} ${base - h * 0.74}V${base - h}M${cx - 2} ${base - h * 0.92}H${cx + 2}`, this.tons.clair, 1);
   }
 
+  /** Flèche pointue de largeur `l`, sa moitié droite à l'ombre. */
+  fleche(cx: number, base: number, l: number, h: number, couleur = this.tons.toit) {
+    this.forme([[cx - l / 2, base], [cx, base - h], [cx + l / 2, base]], couleur);
+    this.forme([[cx + l * 0.06, base], [cx, base - h], [cx + l / 2, base]], this.tons.ombre);
+  }
+
+  /** Statue debout sur son socle, `h` tout compris ; `sens` tourne son bras levé. */
+  statue(cx: number, base: number, h: number, couleur = this.tons.clair, sens: 1 | -1 = 1) {
+    const u = h / 10;
+    this.rect(cx - 1.7 * u, base - 2.4 * u, 3.4 * u, 2.4 * u, couleur);
+    this.forme([[cx - 1.5 * u, base - 2.4 * u], [cx - 1.1 * u, base - 7.8 * u], [cx + 1.1 * u, base - 7.8 * u], [cx + 1.5 * u, base - 2.4 * u]], couleur);
+    this.rond(cx, base - 8.8 * u, 1.1 * u, couleur);
+    this.trait(`M${cx + sens * 0.6 * u} ${base - 7 * u}L${cx + sens * 2.5 * u} ${base - 8.6 * u}`, couleur, 0.9 * u);
+  }
+
   colonnes(x: number, base: number, l: number, h: number, nombre: number, epaisseur: number, couleur = this.tons.clair) {
     const pas = (l - epaisseur) / Math.max(1, nombre - 1);
     for (let i = 0; i < nombre; i += 1) this.rect(x + i * pas, base - h, epaisseur, h, couleur);
