@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>%WEB_TITLE%</title>
+    <meta name="description" content="Démonstration : réserver un train de nuit, de la carte au billet. Compagnie fictive, rien n'est vendu, le paiement est simulé." />
+    <meta name="theme-color" content="#0B1026" />
+    <style id="expo-reset">
+      html, body { height: 100%; margin: 0; background: #0b1026; overscroll-behavior: none; }
+      body { overflow: hidden; -webkit-tap-highlight-color: transparent; }
+      #root { display: flex; height: 100%; flex: 1; }
+      /* Le moteur de dessin pèse quelques mégaoctets : sept étoiles s'allument en l'attendant. */
+      #attente { margin: auto; display: flex; gap: 14px; }
+      #attente i { width: 7px; height: 7px; border-radius: 50%; background: #f6c65b; opacity: .15; animation: attente 1.8s ease-in-out infinite; }
+      #attente i:nth-child(2) { animation-delay: .12s } #attente i:nth-child(3) { animation-delay: .24s }
+      #attente i:nth-child(4) { animation-delay: .36s } #attente i:nth-child(5) { animation-delay: .48s }
+      #attente i:nth-child(6) { animation-delay: .6s } #attente i:nth-child(7) { animation-delay: .72s }
+      @keyframes attente { 0%, 70%, 100% { opacity: .15 } 25% { opacity: 1 } }
+      noscript { color: #f7efdd; font: 16px/1.5 sans-serif; margin: auto; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div id="attente" role="status" aria-label="Chargement"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <noscript>Cette démonstration a besoin de JavaScript.</noscript>
+    </div>
+  </body>
+</html>
