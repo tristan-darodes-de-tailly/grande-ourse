@@ -87,9 +87,10 @@ export function Lit({ literie, rang }: { literie: Literie; rang: number }) {
         <RoundedRect x={-7} y={-0.5} width={8} height={41} r={4} color={claire} />
         <RoundedRect x={-1} y={-0.5} width={2} height={41} r={1} color={lisere} />
       </Group>
-      <Group opacity={lampe} blendMode="plus">
+      {/* Une teinte chaude posée sur le drap, et non une lumière ajoutée : du blanc éclairé brûlerait, l'oreiller s'effacerait. */}
+      <Group opacity={lampe}>
         <Circle cx={4} cy={8} r={46}>
-          <RadialGradient c={vec(4, 8)} r={46} colors={['#5A3A0C', '#00000000']} />
+          <RadialGradient c={vec(4, 8)} r={46} colors={[voile(couleurs.or, 0.42), voile(couleurs.or, 0.14), voile(couleurs.or, 0)]} positions={[0, 0.5, 1]} />
         </Circle>
       </Group>
       <Circle cx={3} cy={5} r={3.4} color="#8A5930" />

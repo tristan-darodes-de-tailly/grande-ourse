@@ -230,14 +230,15 @@ export function Voiture({ entree, sortie, active, largeur, hauteur, ville, redui
         </Pressable>
       </Animated.View>
       <Animated.View style={[styles.entete, { top: marges.top + 4 }, entete]} pointerEvents="none">
-        <Libelle texte={texte} detail={detail} largeur={largeur - 28 - 46 - 10} />
+        <Libelle texte={texte} detail={detail} largeur={largeur - 28 - 46 - 10 - (zoome ? 46 + 10 : 0)} />
       </Animated.View>
 
-      <Animated.View style={[styles.loupe, { top: zone.bas - 58 }, loupe]} pointerEvents={zoome ? 'auto' : 'none'}>
-        <Pressable onPress={voirTout} accessibilityRole="button" accessibilityLabel="Voir toute la voiture" style={styles.toute}>
-          <Text style={[textes.etiquette, styles.clair]} maxFontSizeMultiplier={1.1}>
-            Toute la voiture
-          </Text>
+      <Animated.View style={[styles.loupe, { top: marges.top + 6 }, loupe]} pointerEvents={zoome ? 'auto' : 'none'}>
+        <Pressable onPress={voirTout} accessibilityRole="button" accessibilityLabel="Voir toute la voiture" style={styles.rond}>
+          <View style={styles.wagon}>
+            <View style={styles.cloison} />
+            <View style={styles.cloison} />
+          </View>
         </Pressable>
       </Animated.View>
 
@@ -277,11 +278,12 @@ const styles = StyleSheet.create({
   rond: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#141B40', borderWidth: 1, borderColor: voile(couleurs.acier, 0.5) },
   chevron: { width: 12, height: 12, marginLeft: 5, borderLeftWidth: 2.4, borderBottomWidth: 2.4, borderColor: couleurs.creme, transform: [{ rotate: '45deg' }] },
   loupe: { position: 'absolute', right: 14 },
-  toute: { minHeight: 44, justifyContent: 'center', borderRadius: 22, paddingHorizontal: 16, backgroundColor: '#141B40', borderWidth: 1, borderColor: voile(couleurs.acier, 0.5) },
+  /** Une voiture vue de dessus, en petit : le bouton qui la montre en entier ne cache aucune place. */
+  wagon: { width: 15, height: 27, borderRadius: 4, borderWidth: 2, borderColor: couleurs.creme, justifyContent: 'space-evenly' },
+  cloison: { height: 2, backgroundColor: couleurs.creme },
   panneau: { position: 'absolute', left: 0, right: 0, bottom: 0, justifyContent: 'space-between', paddingTop: 14, backgroundColor: '#111736', borderTopLeftRadius: 26, borderTopRightRadius: 26, borderTopWidth: 1, borderColor: voile(couleurs.acier, 0.35) },
   bouton: { minHeight: 56, marginHorizontal: 20, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: couleurs.or },
   creux: { backgroundColor: voile(couleurs.or, 0.12), borderWidth: 2, borderColor: couleurs.or },
   sombre: { color: couleurs.nuit },
   dore: { color: couleurs.or },
-  clair: { color: couleurs.creme },
 });
