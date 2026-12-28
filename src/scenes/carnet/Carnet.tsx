@@ -24,6 +24,7 @@ import { etoileGagnee, placerLesEtoiles } from './placement';
 const SANS_REDUCTION = { reduceMotion: ReduceMotion.Never } as const;
 const OUVERTURE = 1500;
 const DUREE_ALLUMAGE = 4200;
+const RETOUR_DU_COMPTE = 0.9;
 const TOTAL = CONSTELLATION.length;
 
 /** Ce que dit le bas du ciel : le compte des nuits, ou l'étoile qu'on vient de toucher. */
@@ -70,8 +71,8 @@ export function Carnet({ largeur, hauteur, ville }: { largeur: number; hauteur: 
   const etoileAllumee = () => {
     vibrer('succes');
     setAllumee(true);
-    dire(compte(astres.length));
   };
+  const annoncer = () => dire(compte(astres.length));
 
   // La carte a fini de se défaire : la page prend sa place, étoile pour étoile, et commence.
   useAnimatedReaction(
@@ -90,8 +91,17 @@ export function Carnet({ largeur, hauteur, ville }: { largeur: number; hauteur: 
       if (oui && avant === false) scheduleOnRN(etoileAllumee);
     },
   );
+  // Le compte s'efface pendant que la caméra est près de l'étoile ; il revient, à jour, quand elle a reculé.
+  useAnimatedReaction(
+    () => gagne.get() >= RETOUR_DU_COMPTE,
+    (oui, avant) => {
+      if (!oui || avant !== false) return;
+      parole.set(0);
+      scheduleOnRN(annoncer);
+    },
+  );
   useEffect(() => {
-    if (complet) sceau.set(withDelay(nouvelle >= 0 ? 2300 : 1700, withTiming(1, { duration: 420, easing: Easing.in(Easing.quad), ...SANS_REDUCTION })));
+    if (complet) sceau.set(withDelay(nouvelle >= 0 ? 2700 : 1700, withTiming(1, { duration: 420, easing: Easing.in(Easing.quad), ...SANS_REDUCTION })));
   }, [complet, nouvelle, sceau]);
 
   const quitter = () => {
@@ -161,7 +171,7 @@ export function Carnet({ largeur, hauteur, ville }: { largeur: number; hauteur: 
 
   // En mouvement réduit, la carte reste immobile : la page arrive en fondu.
   const visible = useAnimatedStyle(() => ({ opacity: reduit && !partant.get() ? versCarnet.get() : page.get() }));
-  const present = useDerivedValue(() => (1 - partie(depart.get(), 0, 0.7)) * (reduit ? 1 : 1 - partie(gagne.get(), 0, 0.12) * (1 - partie(gagne.get(), 0.42, 0.5))));
+  const present = useDerivedValue(() => (1 - partie(depart.get(), 0, 0.7)) * (reduit ? 1 : 1 - partie(gagne.get(), 0, 0.12) * (gagne.get() >= RETOUR_DU_COMPTE ? 0 : 1)));
   const tete = useAnimatedStyle(() => {
     const t = sortieDouce(partie(ouverture.get(), 0.05, 0.35)) * (1 - partie(depart.get(), 0, 0.7));
     return { opacity: t, transform: [{ translateY: -40 * (1 - t) }] };

@@ -21,6 +21,8 @@ export interface Mouvements {
   ecart: SharedValue<number>;
   /** De 0 à 1 : tout retourne dans la poche. */
   rentree: SharedValue<number>;
+  /** De 0 à 1 : la poche monte à sa place ; en repartant, elle emporte les billets. */
+  poche: SharedValue<number>;
 }
 
 /** Transformation d'un billet, la même pour son recto, son verso et son reflet : ils ne font qu'un. */
@@ -29,7 +31,8 @@ export function transformer(rang: number, venu: number, m: Mouvements, d: Dispos
   const p = poser(rang, m.choisi.get(), m.sorti.get(), m.defil.get(), m.ecart.get(), d);
   const dedans = d.poche + 26;
   const range = borner(m.rentree.get() * 1.5 - 0.12 * Math.min(4, rang));
-  const y = melanger(melanger(dedans, p.y, venu), dedans + 40, range * range);
+  const emporte = m.rentree.get() > 0 ? 400 * (1 - m.poche.get()) : 0;
+  const y = melanger(melanger(dedans, p.y, venu), dedans + 40, range * range) + emporte;
   const sien = m.choisi.get() === rang ? 1 : 0;
   const { x: px, y: py } = m.penche.get();
   const tour = sien * m.tour.get();

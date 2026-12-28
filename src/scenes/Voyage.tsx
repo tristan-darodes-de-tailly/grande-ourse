@@ -38,6 +38,7 @@ const SANS_REDUCTION = { reduceMotion: ReduceMotion.Never } as const;
 const DUREE_SEUL = 44;
 const REPRISE = 2.4;
 const PRESQUE = 0.975;
+const EN_ATTENTE = 0.001;
 /**
  * Instants où se montent, tour à tour : la vitre et les panneaux des gares pendant que la caméra s'approche ; puis, une fois à bord,
  * les rideaux, l'heure, la réglette et « Bonjour ». Rien ne se crée pendant que la fenêtre grandit : elle se figerait.
@@ -212,22 +213,22 @@ export function Voyage({ entree, active, largeur, hauteur, ville, reduit, reveni
   const bouton = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - rebond(partie(arrivee.get(), 0.55, 1), 1.6)) * 200 }] }));
   const voileFinal = useAnimatedStyle(() => ({ opacity: partie(store.get(), 0.82, 1) }));
 
-  /** La carte se remonte dessous, déjà réduite à sa constellation : la page du carnet s'y pose sans qu'on voie la couture. */
-  const voirMonEtoile = () => {
-    recommencer();
-    router.push({ pathname: '/carnet', params: { nouvelle: ville } });
-  };
+  const preparerLeCarnet = () => router.push({ pathname: '/carnet', params: { nouvelle: ville } });
   /** Le store tombe sur la vitre, puis on repart de la carte, ou du carnet où l'étoile gagnée va s'allumer. */
   const finir = (carnet: boolean) => {
     'worklet';
     if (store.get() > 0) return;
+    if (carnet) {
+      // La page du carnet se monte, invisible, pendant que le store tombe : elle attend que ce passage soit à 1.
+      versCarnet.set(EN_ATTENTE);
+      scheduleOnRN(preparerLeCarnet);
+    }
     store.set(
       withTiming(1, { duration: 950, easing: Easing.linear, ...SANS_REDUCTION }, (fini) => {
         if (!fini) return;
-        if (carnet) {
-          versCarnet.set(1);
-          scheduleOnRN(voirMonEtoile);
-        } else scheduleOnRN(recommencer);
+        // La carte se remonte dessous, déjà réduite à sa constellation. Un retour pressé entre-temps a pu refermer le carnet.
+        if (carnet && versCarnet.get() > 0) versCarnet.set(1);
+        scheduleOnRN(recommencer);
       }),
     );
   };

@@ -21,6 +21,9 @@ export const VersoDuBillet = memo(function VersoDuBillet({ billet, largeur }: { 
   const forme = papier(true);
   const t = (famille: 'titre' | 'titreFort' | 'texte' | 'texteFort' | 'chiffre', taille: number, couleur: string = couleurs.encre): TextStyle => ({ ...corps(famille, taille * k, 1.3), color: couleur });
   const pas = (GABARIT.hauteur - PERFORATION - 38) / Math.max(1, detail.arrets.length - 1);
+  // Le filigrane occupe ce que le compte laisse libre, sans jamais passer dessous.
+  const sousLeCompte = 92 + 27 * detail.compte.length;
+  const ampleur = Math.max(0, Math.min(3.2, (PERFORATION - sousLeCompte) / 40));
   return (
     <View
       style={{ width: largeur, height: hauteurDuBillet(largeur) }}
@@ -39,7 +42,7 @@ export const VersoDuBillet = memo(function VersoDuBillet({ billet, largeur }: { 
               <Path path={BANDE} color={couleurs.prune} />
             </Group>
           </Group>
-          <Group transform={[{ translateX: 4 }, { translateY: 118 }, { scale: 3.2 }]}>
+          <Group transform={[{ translateX: GABARIT.largeur / 2 - 45 * ampleur }, { translateY: sousLeCompte + (PERFORATION - sousLeCompte) / 2 - 30 * ampleur }, { scale: ampleur }]}>
             <Path path={CHARIOT} style="stroke" strokeWidth={0.7} color="#D9C59A" />
             <Path path={ETOILES} color="#D9C59A" />
           </Group>

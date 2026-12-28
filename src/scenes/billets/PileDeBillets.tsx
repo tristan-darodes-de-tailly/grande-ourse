@@ -56,7 +56,7 @@ export function PileDeBillets({ largeur, hauteur }: { largeur: number; hauteur: 
   const train = useSharedValue(0);
   const origine = useSharedValue(0);
   const depart = useSharedValue(false);
-  const mouvements = useMemo<Mouvements>(() => ({ choisi, sorti, tour, penche, defil, ecart, rentree }), [choisi, defil, ecart, penche, rentree, sorti, tour]);
+  const mouvements = useMemo<Mouvements>(() => ({ choisi, sorti, tour, penche, defil, ecart, rentree, poche }), [choisi, defil, ecart, penche, poche, rentree, sorti, tour]);
 
   // Celui du dessus sort le premier ; les plus anciens montent ensuite derrière lui, et l'éventail s'ouvre.
   const [montes, setMontes] = useState(0);
