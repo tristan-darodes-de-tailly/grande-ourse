@@ -18,21 +18,28 @@ const COUETTES = [
 /** Bord de la couette une fois déroulée, côté oreiller. */
 const HAUT_DE_COUETTE = 27;
 
+const ETOILE = 'M0 -4L1.2 -1.4L4 -1.1L1.9 0.8L2.5 3.6L0 2.2L-2.5 3.6L-1.9 0.8L-4 -1.1L-1.2 -1.4Z';
+
 /** Le lit d'une place choisie, dessiné dans le repère du lit : 100 de la tête aux pieds, 40 de large. */
 export function Lit({ literie, rang }: { literie: Literie; rang: number }) {
   const { lit, ouverture } = literie;
   const [claire, unie, lisere] = COUETTES[rang % COUETTES.length] ?? COUETTES[0];
-  const couette = useMemo(
-    () =>
+  const couettes = useMemo(() => {
+    const dessiner = (etoiles: readonly (readonly [number, number])[], sx: number, sy: number) =>
       enregistrer(20, 0, 80, 40, (p) => {
         p.boite(HAUT_DE_COUETTE, 1.5, 71, 37, 5, unie);
         p.boite(HAUT_DE_COUETTE, 1.5, 71, 34.5, 5, claire);
-        for (let i = 0; i < 4; i += 1) for (let j = 0; j < 3; j += 1) p.svg(`M${46 + i * 14 + (j % 2) * 6} ${7 + j * 10.5}l1.2 2.6 2.8 .3 -2.1 1.9 .6 2.8 -2.5 -1.4 -2.5 1.4 .6 -2.8 -2.1 -1.9 2.8 -.3Z`, lisere);
+        for (const [x, y] of etoiles) p.dans(x, y, 0, sx, sy, () => p.svg(ETOILE, lisere));
         p.boite(HAUT_DE_COUETTE, 1.5, 11, 36, 4, '#FBF4E4');
         p.rect(HAUT_DE_COUETTE + 8, 1.5, 3, 36, lisere);
-      }),
-    [claire, lisere, unie],
-  );
+      });
+    return {
+      lit: dessiner([0, 1, 2].flatMap((j) => [0, 1, 2, 3].map((i) => [46 + i * 14 + (j % 2) * 6, 9.5 + j * 10.5] as const)), 1, 1),
+      // Un siège est plus large que long : ses étoiles se dessinent étirées à l'inverse, pour paraître droites.
+      siege: dessiner([[56, 7], [56, 20], [56, 33], [78, 13], [78, 27]], 1.9, 0.63),
+    };
+  }, [claire, lisere, unie]);
+  const couette = useDerivedValue(() => (lit.get().sy > lit.get().sx * 1.6 ? couettes.siege : couettes.lit));
 
   const place = useDerivedValue(() => {
     const { x, y, angle, sx, sy } = lit.get();

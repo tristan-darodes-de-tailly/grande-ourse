@@ -48,7 +48,8 @@ export function Voyageur({ rang, presence, sens, sortie, horloge, x, sol, porte,
     const monte = v > 0 ? doux(moment(sortie.get(), 'montee')) : 0;
     const depart = -60 * taille;
     const place = depart + (x - depart) * (1 - (1 - v) ** 1.5);
-    const ici = melanger(place, porte, monte);
+    // Un absent est loin de la toile : juste au bord, le rideau qui repart le ramènerait à l'écran.
+    const ici = v > 0 ? melanger(place, porte, monte) : -100000;
     // Les pieds suivent le sol : l'angle des jambes vient de la distance, pas du temps.
     const enMarche = Math.max(v < 1 ? borner((1 - v) * 7) : 0, borner(4 * monte * (1 - monte) * 1.6));
     return { x: ici, monte, enMarche, phase: (ici / (allure.hanche * taille * FOULEE)) * Math.PI * 2 };

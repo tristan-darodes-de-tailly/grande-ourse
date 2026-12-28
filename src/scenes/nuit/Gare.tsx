@@ -20,7 +20,7 @@ import { VOYAGEURS_MAX } from '@/domaine/etapes';
 import { couleurs, voile } from '@/theme/couleurs';
 
 import { Ciel, Lune } from './Ciel';
-import { arrivee } from './temps';
+import { arrivee, decalageDuRideau } from './temps';
 import { Voyageur } from './Voyageur';
 
 const LAMPADAIRES = [0.16, 0.45, 0.74] as const;
@@ -43,12 +43,14 @@ interface Props {
   /** 1 pendant qu'on parcourt les dates : le soir tombe pour laisser voir la lune. */
   veillee: SharedValue<number>;
   texte: SharedValue<number[] | null>;
+  /** L'entrée de la scène, celle que suit le rideau ; `entree` peut partir un peu plus tard. */
+  passage: SharedValue<number>;
   presences: readonly SharedValue<number>[];
   sens: readonly SharedValue<number>[];
 }
 
 /** Tout le dessin du quai. Mémorisé : rien de ce que choisit le voyageur ne le réenregistre. */
-export const Gare = memo(function Gare({ largeur, hauteur, marges, reduit, nuits, confort, depart, dejaEcrit, entree, sortie, position, veillee, texte, presences, sens }: Props) {
+export const Gare = memo(function Gare({ largeur, hauteur, marges, reduit, nuits, confort, depart, dejaEcrit, passage, entree, sortie, position, veillee, texte, presences, sens }: Props) {
   const horloge = useHorloge();
   const police = usePolice(20);
   const quai = niveauDuQuai(hauteur, marges);
@@ -60,6 +62,8 @@ export const Gare = memo(function Gare({ largeur, hauteur, marges, reduit, nuits
   const arche = niveauDeLArche(largeur, marges);
   const cielLibre = quai - sousLeTableau;
   const rayon = Math.min(36, cielLibre * 0.125);
+  // Sur un écran court, tout ce qui se dresse sur le quai rapetisse pour rester sous le tableau.
+  const taille = Math.min(1, cielLibre / 280);
 
   const dessins = useMemo(() => {
     return {
@@ -87,7 +91,8 @@ export const Gare = memo(function Gare({ largeur, hauteur, marges, reduit, nuits
   // Quand la vue bascule au-dessus du train, la gare s'écarte : le haut monte, le quai descend.
   const ecart = useDerivedValue(() => (reduit ? 0 : doux(moment(sortie.get(), 'bascule'))));
   const fond = useDerivedValue(() => [{ translateX: (1 - doux(e(entree.get(), 0, 0.75))) * (largeur + 30) }]);
-  const lieuDesToits = useDerivedValue(() => [{ translateX: (1 - sortieDouce(e(entree.get(), 0.2, 1.1))) * largeur * 0.5 }, { translateY: horizon - 10 + 120 * ecart.get() }]);
+  const rideau = useDerivedValue(() => [{ translateX: reduit ? 0 : decalageDuRideau(passage.get(), largeur) }]);
+  const lieuDesToits = useDerivedValue(() => [{ translateX: (1 - sortieDouce(e(entree.get(), 0.2, 1.1))) * largeur * 0.5 }, { translateY: horizon - 10 + 120 * ecart.get() }, { scaleY: taille }]);
   const lieuDuQuai = useDerivedValue(() => [{ translateX: (1 - sortieDouce(e(entree.get(), 0.1, 0.95))) * largeur * 1.5 }, { translateY: quai + ecart.get() * (profondeur + 60) }]);
   const haut = useDerivedValue(() => [{ translateY: (rebond(e(entree.get(), 0.4, 1.05), 0.9) - 1) * (arche + 70) - ecart.get() * (arche + 200) }]);
   const lieuDuTableau = useDerivedValue(() => [
@@ -125,13 +130,12 @@ export const Gare = memo(function Gare({ largeur, hauteur, marges, reduit, nuits
   const trainVisible = useDerivedValue(() => moment(sortie.get(), 'train') > 0 && moment(sortie.get(), 'bascule') < 0.06 && !reduit);
 
   const aiguilles = { depart, apresMidi: APRES_MIDI };
-  const taille = Math.min(1, cielLibre / 280);
   const porte = largeur / 2 + (PORTE - arret) * zoom;
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, fondu]}>
       <Canvas style={StyleSheet.absoluteFill}>
-        <Group>
+        <Group transform={rideau}>
           <Ciel largeur={largeur} horizon={horizon} obscurite={obscurite} horloge={horloge} />
           <Lune nuits={nuits} position={position} obscurite={obscurite} largeur={largeur} haut={sousLeTableau + cielLibre * 0.3} horizon={horizon} />
           <Group transform={lieuDesToits}>
@@ -151,30 +155,32 @@ export const Gare = memo(function Gare({ largeur, hauteur, marges, reduit, nuits
           <Picture picture={dessins.quai} />
           <Rect x={-20} y={0} width={largeur + 40} height={profondeur} color={couleurs.nuit} opacity={nuitSurLeQuai} />
           {LAMPADAIRES.map((part, i) => (
-            <Lampadaire key={part} x={largeur * part} rang={i} obscurite={obscurite} entree={entree} largeur={largeur} reduit={reduit}>
+            <Lampadaire key={part} x={largeur * part} taille={taille} rang={i} obscurite={obscurite} entree={entree} largeur={largeur} reduit={reduit}>
               <Picture picture={dessins.lampadaire} />
             </Lampadaire>
           ))}
         </Group>
-        {Array.from({ length: VOYAGEURS_MAX }, (_, i) => {
-          const [presence, regard] = [presences[i], sens[i]];
-          if (!presence || !regard) return null;
-          return (
-            <Voyageur
-              key={i}
-              rang={i}
-              presence={presence}
-              sens={regard}
-              sortie={sortie}
-              horloge={horloge}
-              x={largeur * (0.76 - 0.2 * i)}
-              sol={quai + (i % 2 ? 50 : 66)}
-              porte={porte}
-              bordDuQuai={quai + 8}
-              taille={taille}
-            />
-          );
-        })}
+        <Group transform={rideau}>
+          {Array.from({ length: VOYAGEURS_MAX }, (_, i) => {
+            const [presence, regard] = [presences[i], sens[i]];
+            if (!presence || !regard) return null;
+            return (
+              <Voyageur
+                key={i}
+                rang={i}
+                presence={presence}
+                sens={regard}
+                sortie={sortie}
+                horloge={horloge}
+                x={largeur * (0.76 - 0.2 * i)}
+                sol={quai + (i % 2 ? 50 : 66)}
+                porte={porte}
+                bordDuQuai={quai + 8}
+                taille={taille}
+              />
+            );
+          })}
+        </Group>
         <Group transform={haut}>
           <Picture picture={dessins.marquise} />
         </Group>
@@ -219,10 +225,10 @@ function Colonnes({ gauche, droite, largeur, fond, ecart }: { gauche: Dessin; dr
 
 const FAISCEAU = Skia.Path.MakeFromSVGString(`M-9 ${-HAUT_DU_LAMPADAIRE + 22}H9L52 2C30 12 -30 12 -52 2Z`) ?? Skia.Path.Make();
 
-function Lampadaire({ x, rang, obscurite, entree, largeur, reduit, children }: { x: number; rang: number; obscurite: SharedValue<number>; entree: SharedValue<number>; largeur: number; reduit: boolean; children: React.ReactNode }) {
+function Lampadaire({ x, taille, rang, obscurite, entree, largeur, reduit, children }: { x: number; taille: number; rang: number; obscurite: SharedValue<number>; entree: SharedValue<number>; largeur: number; reduit: boolean; children: React.ReactNode }) {
   const lieu = useDerivedValue(() => {
     const t = reduit ? 1 : sortieDouce(arrivee(entree.get(), 0.25 + rang * 0.1, 1.05 + rang * 0.1));
-    return [{ translateX: x + (1 - t) * largeur * 0.7 }, { translateY: 26 }];
+    return [{ translateX: x + (1 - t) * largeur * 0.7 }, { translateY: 26 }, { scale: taille }];
   });
   const lumiere = useDerivedValue(() => {
     const t = partie(obscurite.get(), 0.65 + rang * 0.4, 0.85 + rang * 0.4);

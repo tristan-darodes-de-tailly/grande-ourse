@@ -17,7 +17,7 @@ import { euros, prixDuVoyage } from '@/domaine/tarifs';
 import { aujourdhui } from '@/etat/aujourdhui';
 import { useParcours } from '@/etat/parcours';
 import { couleurs, voile } from '@/theme/couleurs';
-import { textes } from '@/theme/textes';
+import { corps, textes } from '@/theme/textes';
 
 import type { Passage, ProprietesDeScene } from './contrat';
 import { Gare } from './nuit/Gare';
@@ -142,9 +142,11 @@ function SurLeQuai({ entree: passage, sortie, active, largeur, hauteur, ville, r
   }, []);
 
   const changer = (pas: 1 | -1) => {
-    const n = voyageurs + pas;
+    // Le magasin, pas le dernier rendu : deux touchers rapprochés partiraient sinon du même nombre.
+    const avant = useParcours.getState().voyageurs;
+    const n = avant + pas;
     if (n < 1 || n > VOYAGEURS_MAX) return;
-    faireVenir(voyageurs, n, 0);
+    faireVenir(avant, n, 0);
     combien.set(n);
     vibrer('leger');
     changerVoyageurs(n);
@@ -181,6 +183,7 @@ function SurLeQuai({ entree: passage, sortie, active, largeur, hauteur, ville, r
         confort={confort}
         depart={destination.depart}
         dejaEcrit={auRetour}
+        passage={passage}
         entree={entree}
         sortie={sortie}
         position={position}
@@ -200,7 +203,7 @@ function SurLeQuai({ entree: passage, sortie, active, largeur, hauteur, ville, r
         <Pressable onPress={revenir} accessibilityRole="button" accessibilityLabel="Revenir à la destination" style={styles.rond}>
           <View style={styles.chevron} />
         </Pressable>
-        <Text style={[textes.sousTitre, styles.clair]} accessibilityRole="header" maxFontSizeMultiplier={1.2}>
+        <Text style={[largeur < 370 ? corps('titre', 17) : textes.sousTitre, styles.clair, styles.titre]} accessibilityRole="header" maxFontSizeMultiplier={1.2}>
           Quelle nuit partez-vous ?
         </Text>
       </Animated.View>
@@ -261,6 +264,7 @@ const styles = StyleSheet.create({
   entete: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   rond: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: voile(couleurs.nuit, 0.6), borderWidth: 1, borderColor: voile(couleurs.acier, 0.5) },
   chevron: { width: 12, height: 12, marginLeft: 5, borderLeftWidth: 2.4, borderBottomWidth: 2.4, borderColor: couleurs.creme, transform: [{ rotate: '45deg' }] },
+  titre: { flexShrink: 1, paddingHorizontal: 4 },
   clair: { color: couleurs.creme },
   sombre: { color: couleurs.nuit },
   panneau: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#111736', borderTopLeftRadius: 26, borderTopRightRadius: 26, borderTopWidth: 1, borderColor: voile(couleurs.acier, 0.35) },

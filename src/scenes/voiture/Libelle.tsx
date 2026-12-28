@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { couleurs } from '@/theme/couleurs';
-import { textes } from '@/theme/textes';
+import { corps, textes } from '@/theme/textes';
 
 const FOND = '#141B40';
 /** Une lettre toutes les 26 ms. */
@@ -13,7 +13,7 @@ const FRAPPE = 26;
 export function Libelle({ texte, detail, largeur }: { texte: string; detail: string; largeur: number }) {
   return (
     <View style={[styles.cadre, { width: largeur }]} accessible accessibilityLiveRegion="polite" accessibilityLabel={`${texte}. ${detail}`}>
-      <Ligne key={texte} texte={texte} />
+      <Ligne key={texte} texte={texte} largeur={largeur - 30} />
       <Text style={[textes.petit, styles.detail]} numberOfLines={1} maxFontSizeMultiplier={1.1}>
         {detail}
       </Text>
@@ -21,17 +21,19 @@ export function Libelle({ texte, detail, largeur }: { texte: string; detail: str
   );
 }
 
-function Ligne({ texte }: { texte: string }) {
+function Ligne({ texte, largeur }: { texte: string; largeur: number }) {
   const frappe = useSharedValue(0);
   const longue = useSharedValue(0);
   const lettres = texte.length;
+  // Sur un écran étroit, le corps diminue plutôt que de couper le libellé.
+  const taille = Math.min(16, largeur / (lettres * 0.5));
   useEffect(() => {
     frappe.set(withTiming(1, { duration: lettres * FRAPPE, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
   }, [frappe, lettres]);
   const cache = useAnimatedStyle(() => ({ transform: [{ translateX: (Math.floor(frappe.get() * lettres) / lettres) * longue.get() }], opacity: frappe.get() < 1 ? 1 : 0 }));
   return (
     <View style={styles.ligne}>
-      <Text style={[textes.horaire, styles.texte]} onLayout={(e) => longue.set(e.nativeEvent.layout.width)} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+      <Text style={[corps('texteFort', taille), styles.texte]} onLayout={(e) => longue.set(e.nativeEvent.layout.width)} numberOfLines={1} maxFontSizeMultiplier={1}>
         {texte}
       </Text>
       <Animated.View style={[styles.cache, cache]}>
