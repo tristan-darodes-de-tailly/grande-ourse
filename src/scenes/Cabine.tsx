@@ -166,6 +166,7 @@ export function Cabine({ entree, sortie, active, largeur, hauteur, ville, reduit
               vueAvant={vueAvant}
               entree={entree}
               sortie={sortie}
+              rangees={rangees}
               hauteur={hauteur}
               reduit={reduit}
               camera={camera}

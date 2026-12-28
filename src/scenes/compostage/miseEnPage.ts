@@ -1,4 +1,5 @@
 import { GABARIT, hauteurDuBillet } from '@/composants/billet/papier';
+import { doux, partie } from '@/dessin/calculs';
 
 /** Ce qui reste libre entre le billet au repos et la fente : de quoi voir qu'il faut le tirer. */
 const VIDE = 58;
@@ -41,4 +42,13 @@ export function disposer(largeur: number, hauteur: number, haut: number, bas: nu
     course: vide + souche,
     arrivee: Math.max(0, Math.min(vide - 6, (comptoir - 52 - repos - hauteurBillet) / 2)),
   };
+}
+
+/**
+ * Le quai descend et pousse la voiture hors champ : les deux scènes suivent la même courbe. Elle part un peu après le début du passage,
+ * le temps que le quai soit monté.
+ */
+export function descenteDuQuai(passage: number): number {
+  'worklet';
+  return doux(partie(passage, 0.12, 0.39));
 }

@@ -3,7 +3,7 @@ import { memo, useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
 
-import { doux, melanger, partie } from '@/dessin/calculs';
+import { doux, melanger, partie, sortieDouce } from '@/dessin/calculs';
 import { usePolice } from '@/dessin/gare/police';
 import { useHorloge } from '@/dessin/horloge';
 import { Chien } from '@/dessin/objets/Chien';
@@ -18,6 +18,7 @@ import type { Literie } from '@/dessin/voiture/literies';
 import { TrainDessus, trainDejaDessine } from '@/dessin/voiture/TrainDessus';
 import type { Confort, Ville } from '@/domaine/destinations';
 
+import { descenteDuQuai } from '../compostage/miseEnPage';
 import type { Objets } from './useObjets';
 
 interface Props {
@@ -32,6 +33,8 @@ interface Props {
   vueAvant: SharedValue<Champ> | null;
   entree: SharedValue<number>;
   sortie: SharedValue<number>;
+  /** De 0 à 1, dès le toucher sur « Composter mon billet » : les commandes s'en vont. */
+  rangees: SharedValue<number>;
   hauteur: number;
   reduit: boolean;
   camera: Camera;
@@ -41,7 +44,7 @@ interface Props {
 }
 
 /** La même voiture que la scène d'avant, reprise là où elle l'a laissée, avec les objets par-dessus. */
-export const Toile = memo(function Toile({ ville, nuit, confort, places, zone, zoneAvant, vueAvant, entree, sortie, hauteur, reduit, camera, literies, disposition, objets }: Props) {
+export const Toile = memo(function Toile({ ville, nuit, confort, places, zone, zoneAvant, vueAvant, entree, sortie, rangees, hauteur, reduit, camera, literies, disposition, objets }: Props) {
   const horloge = useHorloge();
   const police = usePolice(12);
   const { largeur } = zone;
@@ -68,8 +71,9 @@ export const Toile = memo(function Toile({ ville, nuit, confort, places, zone, z
     const e = entree.get();
     if (e === 1 && installe.get() === 1 && !arrivee.get()) arrivee.set(true);
     // Le quai du compostage descend sur la même courbe et pousse la voiture hors champ. Dans la toile, ce mouvement ne se fige pas
-    // pendant que l'autre scène se monte ; un léger retard couvre le temps qu'elle met à paraître.
-    const bas = reduit ? 0 : doux(partie(sortie.get(), 0.03, 0.33)) * (hauteur + 40);
+    // pendant que l'autre scène se monte.
+    // Avant de partir, elle se soulève un peu avec les commandes : l'écran ne s'arrête pas entre le toucher et la descente.
+    const bas = reduit ? 0 : descenteDuQuai(sortie.get()) * (hauteur + 60) - 34 * rangees.get() - 30 * sortieDouce(partie(sortie.get(), 0, 0.17));
     const t = reduit ? 1 : doux(installe.get()) * doux(partie(e, 0.35, 1));
     const avant = vueAvant && !arrivee.get() ? vueAvant.get() : origine;
     const ici = vue.get();

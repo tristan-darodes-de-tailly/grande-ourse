@@ -45,23 +45,40 @@ function dessinerTrain(largeur: number, hauteur: number) {
   return { f, vitres: vitres.build(), cadres: cadres.build(), rideaux: rideaux.build(), joints: joints.build(), voyageurs: voyageurs.build() };
 }
 
+/** Les dalles du quai, de plus en plus grandes vers nous : quand la vue descend, on voit défiler le sol. */
+function dessinerDalles(gauche: number, large: number, quai: number, bas: number) {
+  const joints = Skia.PathBuilder.Make();
+  let [y, pas, rang] = [quai + 22, 20, 0];
+  while (y < bas) {
+    joints.addRect(Skia.XYWHRect(gauche, y, large, 2));
+    for (let x = gauche + (rang % 2) * 48; x < gauche + large; x += 96) joints.addRect(Skia.XYWHRect(x, y, 2, pas));
+    y += pas;
+    pas *= 1.28;
+    rang += 1;
+  }
+  return joints.build();
+}
+
 /** Le quai de nuit et le train qui attend, derrière le billet. */
 export const Quai = memo(function Quai({ largeur, hauteur, haut, bas, descente, sortie, apres, reduit }: Props) {
   const { f, vitres, cadres, rideaux, joints, voyageurs } = useMemo(() => dessinerTrain(largeur, hauteur), [hauteur, largeur]);
   const v = vitre(largeur, hauteur, haut, bas);
   const [tx, ty, vx, vy, rapport] = [f.x + f.l / 2, f.y + f.h / 2, v.x + v.l / 2, v.y + v.h / 2, v.l / f.l];
+  // Rien n'est peint sous ce bord : remonté, le quai laisse voir la voiture, puis la pousse en descendant.
+  const bord = hauteur + 60;
   const camera = useDerivedValue(() => {
     const { grossir, x, y } = avancer(reduit ? 0 : sortie.get(), rapport, tx, ty, vx, vy);
-    return [{ translateX: x }, { translateY: y - (1 - descente.get()) * hauteur }, { scale: grossir }, { translateX: -tx }, { translateY: -ty }];
+    return [{ translateX: x }, { translateY: y - (1 - descente.get()) * bord }, { scale: grossir }, { translateX: -tx }, { translateY: -ty }];
   });
   const allumees = useDerivedValue(() => 0.22 + 0.78 * apres.get());
   const halo = useDerivedValue(() => 0.35 + 0.65 * apres.get());
   const [gauche, large] = [-largeur, largeur * 3];
   const [toit, chassis, quai] = [f.y - 60, f.y + f.h + 92, f.y + f.h + 128];
+  const dalles = useMemo(() => dessinerDalles(gauche, large, quai, bord), [bord, gauche, large, quai]);
   return (
     <Canvas style={StyleSheet.absoluteFill}>
       <Group transform={camera}>
-        <Rect x={gauche} y={-hauteur} width={large} height={hauteur * 3}>
+        <Rect x={gauche} y={-hauteur} width={large} height={hauteur + bord}>
           <LinearGradient start={vec(0, 0)} end={vec(0, quai)} colors={[couleurs.nuit, '#18234F', '#33295A']} />
         </Rect>
         <RoundedRect x={gauche} y={toit} width={large} height={chassis - toit} r={20}>
@@ -81,9 +98,11 @@ export const Quai = memo(function Quai({ largeur, hauteur, haut, bas, descente, 
           <Path path={rideaux} color="#A8432F" />
         </Group>
         <Rect x={gauche} y={chassis} width={large} height={quai - chassis} color="#090C1E" />
-        <Rect x={gauche} y={quai} width={large} height={hauteur * 2} color="#1C1F45">
+        <Rect x={gauche} y={quai} width={large} height={bord - quai} color="#1C1F45">
           <LinearGradient start={vec(0, quai)} end={vec(0, quai + 260)} colors={['#3B3566', '#171B40', '#0D122B']} />
         </Rect>
+        <Path path={dalles} color={voile(couleurs.acier, 0.3)} />
+        <Rect x={gauche} y={bord - 6} width={large} height={6} color="#C9A24E" />
         <Rect x={gauche} y={quai} width={large} height={5} color="#C9A24E" />
         <Group opacity={halo}>
           {[-1, 0, 1].map((i) => (

@@ -30,7 +30,7 @@ import { textes } from '@/theme/textes';
 import { preparerLeBillet } from './compostage/brouillon';
 import { Eclats, VOL } from './compostage/Eclats';
 import { Capot, Machine } from './compostage/Machine';
-import { disposer } from './compostage/miseEnPage';
+import { descenteDuQuai, disposer } from './compostage/miseEnPage';
 import { Quai } from './compostage/Quai';
 import type { Passage, ProprietesDeScene } from './contrat';
 import { useMontage } from './commun/useMontage';
@@ -41,8 +41,8 @@ const SANS_REDUCTION = { reduceMotion: ReduceMotion.Never } as const;
 const RESSORT = { mass: 1, stiffness: 170, damping: 15, ...SANS_REDUCTION } as const;
 /** Le billet sort de l'imprimante en autant d'à-coups qu'il porte de lignes. */
 const LIGNES = 7;
-/** Instants où se montent, tour à tour : le capot, la machine, le billet, puis les confettis. */
-const MONTAGE = [150, 290, 440, 2650] as const;
+/** Instants où se montent, tour à tour : le capot, la machine et le billet, hors champ, avant que le quai descende ; puis les confettis. */
+const MONTAGE = [20, 70, 130, 2650] as const;
 
 /** Ce que la réservation en cours donne à imprimer, ou le billet déjà composté si la scène se remonte. */
 function billetDeLaScene(): { billet: Billet; composte: boolean } {
@@ -167,18 +167,18 @@ export function Compostage({ entree, sortie, active, largeur, hauteur, reduit, c
   });
   const gestes = useCompetingGestures(glisser, toucher);
 
-  const descente = useDerivedValue(() => (reduit ? 1 : doux(partie(entree.get(), 0, 0.3))));
+  const descente = useDerivedValue(() => (reduit ? 1 : descenteDuQuai(entree.get())));
   const approche = useDerivedValue(() => (phase.get() === 0 ? partie(tirage.get(), 0, vide) : 1));
   const place = useDerivedValue(() => {
     const e = entree.get();
     const s = secousse.get();
-    const monte = (1 - rebond(partie(e, 0.2, 0.42), 1.1)) * 330;
+    const monte = (1 - rebond(partie(e, 0.28, 0.44), 1.1)) * 330;
     const part = 420 * doux(apres.get()) + 420 * doux(partie(sortie.get(), 0, 0.3));
     return { x: 9 * s * Math.sin(s * 52), y: monte + part - 16 * s * Math.abs(Math.sin(s * 21)), angle: 2.2 * s * Math.sin(s * 44) };
   });
 
   const papier = useAnimatedStyle(() => {
-    const e = partie(entree.get(), 0.3, 0.96);
+    const e = partie(entree.get(), 0.36, 0.96);
     const rang = Math.min(LIGNES, e * LIGNES * 1.12);
     const ligne = Math.floor(rang);
     // Chaque ligne sort d'un coup, puis l'imprimante marque un temps.
@@ -212,7 +212,7 @@ export function Compostage({ entree, sortie, active, largeur, hauteur, reduit, c
   }, [composte]);
 
   const cadre = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - doux(partie(entree.get(), 0.08, 0.32))) * -160 - 200 * doux(partie(sortie.get(), 0, 0.3)) }] }));
-  const plateau = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - doux(partie(entree.get(), 0.12, 0.36))) * 260 + 260 * doux(partie(sortie.get(), 0, 0.3)) }] }));
+  const plateau = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - doux(partie(entree.get(), 0.2, 0.42))) * 260 + 260 * doux(partie(sortie.get(), 0, 0.3)) }] }));
   const consigne = useAnimatedStyle(() => ({ opacity: partie(entree.get(), 0.85, 1) * (1 - partie(apres.get(), 0, 0.3)) }));
   const bouton = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - rebond(partie(apres.get(), 0.35, 1), 1.6)) * 190 }] }));
   const range = useAnimatedStyle(() => {
