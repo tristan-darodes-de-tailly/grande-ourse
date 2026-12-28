@@ -19,9 +19,10 @@ import { DUREE, fermer, mener, useAnnexe, versCarnet } from '../commun/annexes';
 import { APropos } from './APropos';
 import { ALLUMAGE } from './Astres';
 import { Ciel, pointsDuCiel } from './Ciel';
-import { etoileGagnee, placerLesEtoiles } from './placement';
+import { etoileGagnee, hautDuSceau, placerLesEtoiles, SCEAU } from './placement';
 
 const SANS_REDUCTION = { reduceMotion: ReduceMotion.Never } as const;
+const { Never } = ReduceMotion;
 const OUVERTURE = 1500;
 const DUREE_ALLUMAGE = 4200;
 const RETOUR_DU_COMPTE = 0.9;
@@ -81,8 +82,8 @@ export function Carnet({ largeur, hauteur, ville }: { largeur: number; hauteur: 
       if (!la || avant === true || partant.get()) return;
       page.set(1);
       ouverture.set(withTiming(1, { duration: OUVERTURE, easing: Easing.linear, ...SANS_REDUCTION }));
-      parole.set(withDelay(500, withTiming(1, { duration: 450, easing: Easing.linear, ...SANS_REDUCTION })));
-      if (nouvelle >= 0) gagne.set(withDelay(OUVERTURE - 100, withTiming(1, { duration: DUREE_ALLUMAGE, easing: Easing.linear, ...SANS_REDUCTION })));
+      parole.set(withDelay(500, withTiming(1, { duration: 450, easing: Easing.linear, ...SANS_REDUCTION }), Never));
+      if (nouvelle >= 0) gagne.set(withDelay(OUVERTURE - 100, withTiming(1, { duration: DUREE_ALLUMAGE, easing: Easing.linear, ...SANS_REDUCTION }), Never));
     },
   );
   useAnimatedReaction(
@@ -101,7 +102,7 @@ export function Carnet({ largeur, hauteur, ville }: { largeur: number; hauteur: 
     },
   );
   useEffect(() => {
-    if (complet) sceau.set(withDelay(nouvelle >= 0 ? 2700 : 1700, withTiming(1, { duration: 420, easing: Easing.in(Easing.quad), ...SANS_REDUCTION })));
+    if (complet) sceau.set(withDelay(nouvelle >= 0 ? 2700 : 1700, withTiming(1, { duration: 420, easing: Easing.in(Easing.quad), ...SANS_REDUCTION }), Never));
   }, [complet, nouvelle, sceau]);
 
   const quitter = () => {
@@ -213,7 +214,7 @@ export function Carnet({ largeur, hauteur, ville }: { largeur: number; hauteur: 
             </Text>
           </Animated.View>
           {complet ? (
-            <Animated.View style={[styles.cachet, { top: marges.top + 66 }, cachet]}>
+            <Animated.View style={[styles.cachet, { top: hautDuSceau(largeur, hauteur, marges.top) }, cachet]}>
               <View style={styles.anneau}>
                 <Text style={[corps('titreFort', 30, 1.25), styles.encre, styles.serif]} maxFontSizeMultiplier={1}>1</Text>
                 <Text style={[corps('texteFort', 11, 1.3), styles.encre, styles.centre]} maxFontSizeMultiplier={1}>{'nuit\nofferte'}</Text>
@@ -251,7 +252,7 @@ const styles = StyleSheet.create({
   paroles: { position: 'absolute', left: 24, right: 24, alignItems: 'center', gap: 4 },
   pied: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   bouton: { minHeight: 48, paddingHorizontal: 26, borderRadius: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: voile(couleurs.creme, 0.5), backgroundColor: voile(couleurs.nuit, 0.6) },
-  cachet: { position: 'absolute', right: 22, width: 104, height: 104, borderRadius: 52, padding: 5, backgroundColor: couleurs.or },
+  cachet: { position: 'absolute', left: 22, width: SCEAU, height: SCEAU, borderRadius: SCEAU / 2, padding: 5, backgroundColor: couleurs.or },
   anneau: { flex: 1, borderRadius: 48, borderWidth: 1.5, borderColor: couleurs.encre, alignItems: 'center', justifyContent: 'center' },
   serif: { paddingHorizontal: 6 },
   centre: { textAlign: 'center' },

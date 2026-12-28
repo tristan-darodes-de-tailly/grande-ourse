@@ -43,3 +43,15 @@ export function liensAllumes(astres: readonly Astre[]): boolean[] {
   const rangs = new Set(astres.map((a) => a.rang));
   return LIENS.map(([a, b]) => rangs.has(a) && rangs.has(b));
 }
+
+export const SCEAU = 104;
+
+/**
+ * Haut du sceau « nuit offerte ». Le seul coin de ciel toujours libre est à gauche, entre l'en-tête et le nom posé
+ * au-dessus de la deuxième étoile : il s'y met au milieu, encoche comprise.
+ */
+export function hautDuSceau(largeur: number, hauteur: number, encoche: number): number {
+  const bas = hauteur * 0.36 + (CONSTELLATION[1]?.y ?? 0) * largeur * 0.76 - 45;
+  const haut = encoche + 56;
+  return haut + Math.max(0, (bas - haut - SCEAU) / 2);
+}
