@@ -51,7 +51,8 @@
     "appareil": "node scripts/appareil.mjs",
     "lint": "expo lint",
     "types": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "ville": "vitest run --config scripts/rendu/vitest.config.mts"
   },
   "private": true
 }
