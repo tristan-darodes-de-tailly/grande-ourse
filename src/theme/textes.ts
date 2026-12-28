@@ -21,7 +21,8 @@ export const textes = {
   courant: corps('texte', 15, 1.45),
   petit: corps('texte', 13, 1.4),
   etiquette: corps('texteFort', 12, 1.4),
-  heure: corps('chiffre', 15),
+  horaire: corps('texteFort', 16),
+  horairePetit: corps('texte', 12.5),
   heurePetite: corps('chiffre', 12),
   prix: { ...corps('titre', 30, 1.28), paddingHorizontal: 4 },
 } satisfies Record<string, TextStyle>;

@@ -13,6 +13,7 @@ import {
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { borner } from '@/dessin/calculs';
+import { preparerVille } from '@/dessin/villes';
 import { rang, type Etape } from '@/domaine/etapes';
 import { useParcours } from '@/etat/parcours';
 import { couleurs } from '@/theme/couleurs';
@@ -20,6 +21,7 @@ import { couleurs } from '@/theme/couleurs';
 import { Carte } from './Carte';
 import { DUREES, type ProprietesDeScene } from './contrat';
 import { Destination } from './Destination';
+import { echelleDeLaVille } from './destination/miseEnPage';
 
 /**
  * Le chef de scène. Une seule valeur, `avance`, dit où l'on est dans le parcours : 0 sur la carte, 1 à la destination,
@@ -69,6 +71,13 @@ function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
     const abonnement = BackHandler.addEventListener('hardwareBackPress', () => useParcours.getState().revenir());
     return () => abonnement.remove();
   }, []);
+
+  // La ville au centre de la carte se dessine d'avance, une fois la caméra posée : la plongée part sans attendre.
+  const echelle = echelleDeLaVille(largeur, hauteur);
+  useEffect(() => {
+    const attente = setTimeout(() => preparerVille(ville, echelle), 450);
+    return () => clearTimeout(attente);
+  }, [echelle, ville]);
 
   const montee = (e: Etape) => rang(e) === but || rang(e) === quittee;
   const commun = {
