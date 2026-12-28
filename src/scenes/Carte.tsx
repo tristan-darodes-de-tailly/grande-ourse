@@ -72,6 +72,9 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
   const accesPresse = useSharedValue(0);
   const enfonce = useSharedValue(0);
 
+  /** Le grand titre n'appartient qu'à l'ouverture ; au retour d'un billet, la carte se déplie sans lui. */
+  const [ouverture] = useState(() => entree.get() < 1);
+
   const plongee = useDerivedValue(() => partie(sortie.get(), 0, FIN_DE_PLONGEE));
   /** L'ouverture, ou son retour en arrière quand on part vers le carnet. */
   const vue = useDerivedValue(() => (reduit ? entree.get() : Math.min(entree.get(), melanger(1, CIEL_SEUL, versCarnet.get()))));
@@ -244,7 +247,7 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
   const titre = useAnimatedStyle(() => {
     const vient = sortieDouce(partie(entree.get(), MOMENTS.titre[0], MOMENTS.titre[1]));
     const part = partie(entree.get(), MOMENTS.finDuTitre[0], MOMENTS.finDuTitre[1]);
-    return { opacity: vient * (1 - part), transform: [{ translateY: 34 * (1 - vient) - 40 * part }, { scale: 1 + 0.08 * part }] };
+    return { opacity: ouverture ? vient * (1 - part) : 0, transform: [{ translateY: 34 * (1 - vient) - 40 * part }, { scale: 1 + 0.08 * part }] };
   });
 
   const mesurer = (e: LayoutChangeEvent) => setHauteurDesCartes(Math.round(e.nativeEvent.layout.height));

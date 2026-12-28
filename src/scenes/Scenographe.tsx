@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
 import { BackHandler, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import {
+import Animated, {
   Easing,
   ReduceMotion,
+  useAnimatedStyle,
   useDerivedValue,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
-import { borner } from '@/dessin/calculs';
+import { borner, doux, melanger, partie } from '@/dessin/calculs';
 import { preparerVille } from '@/dessin/villes';
 import { ETAPES, rang } from '@/domaine/etapes';
 import { useParcours } from '@/etat/parcours';
@@ -20,6 +22,12 @@ import { couleurs } from '@/theme/couleurs';
 import { DUREES, type ProprietesDeScene } from './contrat';
 import { echelleDeLaVille } from './destination/miseEnPage';
 import { ALLERS, RETOURS, SCENES } from './registre';
+
+/**
+ * Retour à la carte après un billet : elle se déplie depuis sa constellation, à partir de cette part de son entrée. `attente` est
+ * le temps laissé à sa toile pour se peindre sous la scène qu'on quitte, qui reste à l'écran jusque-là. En millisecondes.
+ */
+const SAUT = { depart: 0.42, attente: 120, duree: 1450 } as const;
 
 /**
  * Le chef de scène. Une seule valeur, `avance`, dit où l'on est dans le parcours : 0 sur la carte, 1 à la destination,
@@ -47,6 +55,9 @@ function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
   const but = rang(etape);
   const avance = useSharedValue(ouvertureVue ? but : -1);
   const cible = useSharedValue(but);
+  /** Vrai pendant un saut de plus d'une étape ; `saut` en est l'avancement. */
+  const enSaut = useSharedValue(false);
+  const saut = useSharedValue(1);
   // Les scènes montées vont de celle qu'on quitte à celle où l'on arrive ; une fois arrivé, il n'en reste qu'une.
   const [quittee, setQuittee] = useState<number | null>(null);
   const [but0, setBut0] = useState(but);
@@ -60,21 +71,34 @@ function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
     setQuittee(null);
     finirOuverture();
   };
+  const sauter = (vers: number, duree: number, attente: number) => {
+    'worklet';
+    cible.set(vers);
+    if (!enSaut.get()) saut.set(0);
+    enSaut.set(true);
+    const fin = (fini?: boolean) => {
+      'worklet';
+      if (!fini) return;
+      avance.set(vers);
+      enSaut.set(false);
+      scheduleOnRN(arriver, vers);
+    };
+    saut.set(withDelay(attente, withTiming(1, { duration: duree, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, fin), ReduceMotion.Never));
+  };
   /**
    * Joue le passage dans le fil d'affichage. Un geste l'appelle sans attendre React : le mouvement part au toucher,
    * pendant que la scène d'arrivée se monte. L'effet ci-dessous le rappelle ensuite, sans rien relancer.
    */
-  const jouer = (vers: number) => {
+  const jouer = (vers: number, montee = false) => {
     'worklet';
     const ici = avance.get();
-    if ((cible.get() === vers && ici >= 0) || ici === vers) return;
-    cible.set(vers);
-    // Plus d'une étape d'écart (retour à la carte après un billet) : on ne rejoue pas tout le parcours, on y est.
+    // Plus d'une étape d'écart : on ne rejoue pas tout le parcours. La scène quittée reste en place jusqu'à ce que l'autre soit montée.
     if (ici >= 0 && Math.abs(vers - ici) > 1.5) {
-      avance.set(vers);
-      scheduleOnRN(arriver, vers);
+      if (montee && !(enSaut.get() && cible.get() === vers)) sauter(vers, SAUT.duree, SAUT.attente);
       return;
     }
+    if ((cible.get() === vers && ici >= 0) || ici === vers) return;
+    cible.set(vers);
     // À l'aller, la durée est celle de la scène où l'on arrive ; au retour, celle de la scène qu'on quitte.
     const secondes = ici < 0 ? DUREES.ouverture : ici < vers ? (ALLERS[Math.ceil(vers)] ?? 1) : (RETOURS[Math.ceil(ici)] ?? 1);
     avance.set(
@@ -84,7 +108,7 @@ function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
     );
   };
   useEffect(() => {
-    scheduleOnUI(jouer, but);
+    scheduleOnUI(jouer, but, true);
     // `jouer` ne lit que des valeurs partagées : seul un changement d'étape la concerne.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [but]);
@@ -119,6 +143,10 @@ function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
   };
   const passerOuverture = () => {
     'worklet';
+    if (enSaut.get()) {
+      sauter(cible.get(), 300, 0);
+      return;
+    }
     avance.set(
       withTiming(0, { duration: 420, reduceMotion: ReduceMotion.Never }, (fini) => {
         if (fini) scheduleOnRN(arriver, 0);
@@ -142,7 +170,7 @@ function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
         if (r !== but && r !== quittee) return null;
         const Scene = SCENES[e];
         return (
-          <Place key={e} rang={r} avance={avance}>
+          <Place key={e} rang={r} avance={avance} cible={cible} enSaut={enSaut} saut={saut} hauteur={hauteur} reduit={reduit}>
             {(valeurs) => <Scene {...commun} {...valeurs} key={e === 'destination' ? ville : e} active={etape === e} continuer={versLaSuite(r)} />}
           </Place>
         );
@@ -151,11 +179,40 @@ function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
   );
 }
 
+interface PlaceProps {
+  rang: number;
+  avance: SharedValue<number>;
+  cible: SharedValue<number>;
+  enSaut: SharedValue<boolean>;
+  saut: SharedValue<number>;
+  hauteur: number;
+  reduit: boolean;
+  children: (valeurs: Pick<ProprietesDeScene, 'entree' | 'sortie'>) => React.ReactNode;
+}
+
 /** Traduit l'avance du parcours en entrée et sortie pour la scène de ce rang. */
-function Place({ rang: r, avance, children }: { rang: number; avance: SharedValue<number>; children: (valeurs: Pick<ProprietesDeScene, 'entree' | 'sortie'>) => React.ReactNode }) {
-  const entree = useDerivedValue(() => borner(avance.get() - r + 1));
-  const sortie = useDerivedValue(() => borner(avance.get() - r));
-  return children({ entree, sortie });
+function Place({ rang: r, avance, cible, enSaut, saut, hauteur, reduit, children }: PlaceProps) {
+  const vise = useDerivedValue(() => enSaut.get() && cible.get() === r);
+  const entree = useDerivedValue(() => {
+    if (vise.get()) return r === 0 ? melanger(SAUT.depart, 1, saut.get()) : 1;
+    return borner(avance.get() - r + 1);
+  });
+  const sortie = useDerivedValue(() => (vise.get() ? 0 : borner(avance.get() - r)));
+  // Pendant un saut en arrière, la scène quittée se lève comme un store sur la carte ; en avant, l'autre se fond sur elle.
+  const fondu = useAnimatedStyle(() => {
+    const ici = avance.get();
+    const t = partie(saut.get(), 0, 0.42);
+    const quitte = enSaut.get() && !vise.get() && cible.get() < r;
+    const y = quitte && !reduit ? -(hauteur + 20) * doux(t) : 0;
+    let opacity = ici >= 0 && Math.abs(ici - r) >= 1.5 ? 0 : 1;
+    if (enSaut.get()) opacity = vise.get() && ici < r ? t : quitte && reduit ? 1 - t : 1;
+    return { opacity, transform: [{ translateY: y }] };
+  });
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, fondu]} pointerEvents="box-none">
+      {children({ entree, sortie })}
+    </Animated.View>
+  );
 }
 
 const styles = StyleSheet.create({

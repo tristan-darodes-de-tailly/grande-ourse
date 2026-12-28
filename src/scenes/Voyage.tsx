@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
-import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useFrameCallback, useSharedValue, withDecay, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useFrameCallback, useSharedValue, withDecay, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
@@ -211,23 +211,35 @@ export function Voyage({ entree, active, largeur, hauteur, ville, reduit, reveni
   const lampe = useAnimatedStyle(() => ({ opacity: ciel.get().nuit }));
   const invite = useAnimatedStyle(() => ({ opacity: 1 - borner(arrivee.get() * 4) }));
   const bouton = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - rebond(partie(arrivee.get(), 0.55, 1), 1.6)) * 200 }] }));
-  const voileFinal = useAnimatedStyle(() => ({ opacity: partie(store.get(), 0.82, 1) }));
+  // Vers le carnet seulement : sa page apparaît sur la nuit. La carte, elle, se déplie sous le compartiment.
+  const versLaNuit = useSharedValue(0);
+  const voileFinal = useAnimatedStyle(() => ({ opacity: versLaNuit.get() * partie(store.get(), 0.82, 1) }));
 
   const preparerLeCarnet = () => router.push({ pathname: '/carnet', params: { nouvelle: ville } });
   /** Le store tombe sur la vitre, puis on repart de la carte, ou du carnet où l'étoile gagnée va s'allumer. */
   const finir = (carnet: boolean) => {
     'worklet';
     if (store.get() > 0) return;
-    if (carnet) {
-      // La page du carnet se monte, invisible, pendant que le store tombe : elle attend que ce passage soit à 1.
-      versCarnet.set(EN_ATTENTE);
-      scheduleOnRN(preparerLeCarnet);
+    if (!carnet) {
+      // La carte se monte sous le compartiment pendant que le store, déjà presque en bas, finit sa course.
+      store.set(
+        withTiming(0.72, { duration: 684, easing: Easing.linear, ...SANS_REDUCTION }, (fini) => {
+          if (!fini) return;
+          scheduleOnRN(recommencer);
+          store.set(withTiming(1, { duration: 266, easing: Easing.linear, ...SANS_REDUCTION }));
+        }),
+      );
+      return;
     }
+    versLaNuit.set(1);
+    // La page du carnet se monte, invisible, pendant que le store tombe : elle attend que ce passage soit à 1.
+    versCarnet.set(EN_ATTENTE);
+    scheduleOnRN(preparerLeCarnet);
     store.set(
       withTiming(1, { duration: 950, easing: Easing.linear, ...SANS_REDUCTION }, (fini) => {
         if (!fini) return;
         // La carte se remonte dessous, déjà réduite à sa constellation. Un retour pressé entre-temps a pu refermer le carnet.
-        if (carnet && versCarnet.get() > 0) versCarnet.set(1);
+        if (versCarnet.get() > 0) versCarnet.set(1);
         scheduleOnRN(recommencer);
       }),
     );
@@ -245,6 +257,7 @@ export function Voyage({ entree, active, largeur, hauteur, ville, reduit, reveni
       <View style={[styles.cadre, { left: v.x - 9, top: v.y - 9, width: v.l + 18, height: v.h + 18 }]} />
       <GestureDetector gesture={surLaVitre}>
         <View style={[styles.vitre, { left: v.x, top: v.y, width: v.l, height: v.h, backgroundColor: cielDuDepart }]} collapsable={false}>
+          {reduit ? null : <Lueurs largeur={v.l} hauteur={v.h} horloge={horloge} />}
           {monte < 1 ? null : <Fenetre
             ville={ville}
             largeur={v.l}
@@ -318,6 +331,34 @@ export function Voyage({ entree, active, largeur, hauteur, ville, reduit, reveni
   );
 }
 
+/** Les lumières de la gare filent derrière la vitre pendant que la toile du paysage se prépare ; elle les recouvre ensuite. */
+const LUEURS = [
+  { haut: 0.5, long: 60, allure: 1.1, decalage: 0 },
+  { haut: 0.58, long: 110, allure: 1.5, decalage: 0.35 },
+  { haut: 0.66, long: 44, allure: 1.25, decalage: 0.7 },
+  { haut: 0.73, long: 140, allure: 1.9, decalage: 0.15 },
+] as const;
+
+const Lueurs = memo(function Lueurs({ largeur, hauteur, horloge }: { largeur: number; hauteur: number; horloge: SharedValue<number> }) {
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <View style={[styles.sol, { top: hauteur * 0.8 }]} />
+      {LUEURS.map((l) => (
+        <Lueur key={l.haut} {...l} largeur={largeur} hauteur={hauteur} horloge={horloge} />
+      ))}
+    </View>
+  );
+});
+
+function Lueur({ haut, long, allure, decalage, largeur, hauteur, horloge }: (typeof LUEURS)[number] & { largeur: number; hauteur: number; horloge: SharedValue<number> }) {
+  const style = useAnimatedStyle(() => {
+    // Passé le début du voyage, la toile les cache : elles s'arrêtent.
+    const t = (Math.min(4, horloge.get()) * allure + decalage) % 1;
+    return { transform: [{ translateX: largeur - t * (largeur + long) }] };
+  });
+  return <Animated.View style={[styles.lueur, { top: hauteur * haut, width: long }, style]} />;
+}
+
 /** « Bonjour Vienne », lettre après lettre, dans le ciel du matin. */
 function Bonjour({ nom, largeur, arrivee }: { nom: string; largeur: number; arrivee: ReturnType<typeof useSharedValue<number>> }) {
   const taille = corpsPourTenir(nom, largeur - 110, 64);
@@ -365,6 +406,8 @@ const styles = StyleSheet.create({
   matin: { ...StyleSheet.absoluteFill, backgroundColor: '#6B4A72' },
   cadre: { position: 'absolute', borderRadius: 35, backgroundColor: '#C9A24E', borderWidth: 2, borderColor: '#F0D48C' },
   vitre: { position: 'absolute', borderRadius: 26, overflow: 'hidden' },
+  sol: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#12142E' },
+  lueur: { position: 'absolute', left: 0, height: 4, borderRadius: 2, backgroundColor: voile(couleurs.or, 0.75) },
   liseuse: { position: 'absolute', width: 120, height: 6, borderRadius: 3, backgroundColor: couleurs.lueur },
   tablette: { position: 'absolute', left: 0, right: 0, height: 12, backgroundColor: '#8A5A3C', borderTopWidth: 3, borderTopColor: '#C08A5A' },
   tete: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
