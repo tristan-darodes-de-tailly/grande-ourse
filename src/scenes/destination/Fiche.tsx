@@ -28,6 +28,7 @@ export function Fiche({ destination, haut, course, entree, fiche, basculer, mesu
     transform: [{ translateY: (1 - rebond(partie(entree.get(), s(1), s(1.65)), 0.8)) * 420 - course * fiche.get() }],
   }));
   const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: `${45 + 180 * fiche.get()}deg` }] }));
+  const titre = useAnimatedStyle(() => ({ opacity: partie(fiche.get(), 0.05, 0.3) }));
   const arrets = arretsDe(destination.ville);
   return (
     <Animated.View style={[styles.fiche, { top: haut }, style]}>
@@ -65,9 +66,11 @@ export function Fiche({ destination, haut, course, entree, fiche, basculer, mesu
         <LigneDesArrets arrets={arrets} entree={entree} />
       </View>
       <View onLayout={mesurerBas} style={styles.arrivee}>
-        <Text style={[textes.sousTitre, styles.gare]} maxFontSizeMultiplier={1.2}>
-          À l’arrivée
-        </Text>
+        <Animated.View style={titre}>
+          <Text style={[textes.sousTitre, styles.gare]} maxFontSizeMultiplier={1.2}>
+            À l’arrivée
+          </Text>
+        </Animated.View>
         {destination.vignettes.map((v, i) => (
           <CarteVignette key={v.titre} vignette={v} rang={i} fiche={fiche} />
         ))}

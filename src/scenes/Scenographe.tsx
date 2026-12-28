@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BackHandler, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import {
-  cancelAnimation,
   Easing,
   ReduceMotion,
   useDerivedValue,
@@ -10,7 +9,7 @@ import {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import { borner } from '@/dessin/calculs';
 import { preparerVille } from '@/dessin/villes';
@@ -45,6 +44,7 @@ function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
   const reduit = useReducedMotion();
   const but = rang(etape);
   const avance = useSharedValue(ouvertureVue ? but : -1);
+  const cible = useSharedValue(but);
   // Les scènes montées vont de celle qu'on quitte à celle où l'on arrive ; une fois arrivé, il n'en reste qu'une.
   const [quittee, setQuittee] = useState<number | null>(null);
   const [but0, setBut0] = useState(but);
@@ -53,23 +53,43 @@ function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
     setQuittee(but0);
   }
 
-  useEffect(() => {
-    const arrive = () => {
-      setQuittee(null);
-      finirOuverture();
-    };
-    if (avance.get() === but) return;
-    const secondes = avance.get() < 0 ? DUREES.ouverture : avance.get() < but ? DUREES.plongee : DUREES.retour;
+  const arriver = (rangAtteint: number) => {
+    if (rangAtteint !== rang(useParcours.getState().etape)) return;
+    setQuittee(null);
+    finirOuverture();
+  };
+  /**
+   * Joue le passage dans le fil d'affichage. Un geste l'appelle sans attendre React : la caméra part au toucher,
+   * pendant que la scène d'arrivée se monte. L'effet ci-dessous le rappelle ensuite, sans rien relancer.
+   */
+  const jouer = (vers: number) => {
+    'worklet';
+    const ici = avance.get();
+    if ((cible.get() === vers && ici >= 0) || ici === vers) return;
+    cible.set(vers);
+    const secondes = ici < 0 ? DUREES.ouverture : ici < vers ? DUREES.plongee : DUREES.retour;
     avance.set(
-      withTiming(but, { duration: 1000 * secondes * Math.min(1, Math.abs(but - avance.get())), easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (fini) => {
-        if (fini) scheduleOnRN(arrive);
+      withTiming(vers, { duration: 1000 * secondes * Math.min(1, Math.abs(vers - ici)), easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (fini) => {
+        if (fini) scheduleOnRN(arriver, vers);
       }),
     );
-  }, [avance, but, finirOuverture]);
-
+  };
   useEffect(() => {
-    const abonnement = BackHandler.addEventListener('hardwareBackPress', () => useParcours.getState().revenir());
+    scheduleOnUI(jouer, but);
+    // `jouer` ne lit que des valeurs partagées : seul un changement d'étape la concerne.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [but]);
+
+  const reculer = () => {
+    const vers = rang(useParcours.getState().etape) - 1;
+    if (vers < 0) return false;
+    scheduleOnUI(jouer, vers);
+    return revenir();
+  };
+  useEffect(() => {
+    const abonnement = BackHandler.addEventListener('hardwareBackPress', reculer);
     return () => abonnement.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // La ville au centre de la carte se dessine d'avance, une fois la caméra posée : la plongée part sans attendre.
@@ -79,6 +99,20 @@ function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
     return () => clearTimeout(attente);
   }, [echelle, ville]);
 
+  const versDestination = () => {
+    'worklet';
+    jouer(rang('destination'));
+    scheduleOnRN(aller, 'destination');
+  };
+  const passerOuverture = () => {
+    'worklet';
+    avance.set(
+      withTiming(0, { duration: 420, reduceMotion: ReduceMotion.Never }, (fini) => {
+        if (fini) scheduleOnRN(arriver, 0);
+      }),
+    );
+  };
+
   const montee = (e: Etape) => rang(e) === but || rang(e) === quittee;
   const commun = {
     largeur,
@@ -86,7 +120,7 @@ function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
     ville,
     reduit,
     choisirVille,
-    revenir: () => void revenir(),
+    revenir: () => void reculer(),
   };
 
   return (
@@ -98,22 +132,24 @@ function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
               {...commun}
               {...valeurs}
               active={etape === 'carte'}
-              continuer={() => aller('destination')}
-              passerOuverture={() => {
-                cancelAnimation(avance);
-                avance.set(withTiming(0, { duration: 420, reduceMotion: ReduceMotion.Never }, () => scheduleOnRN(finirOuverture)));
-              }}
+              continuer={versDestination}
+              passerOuverture={passerOuverture}
             />
           )}
         </Place>
       ) : null}
       {montee('destination') ? (
         <Place rang={rang('destination')} avance={avance}>
-          {(valeurs) => <Destination {...commun} {...valeurs} key={ville} active={etape === 'destination'} continuer={() => aller('nuit')} />}
+          {(valeurs) => <Destination {...commun} {...valeurs} key={ville} active={etape === 'destination'} continuer={rester} />}
         </Place>
       ) : null}
     </>
   );
+}
+
+/** L'étape suivante n'a pas encore de scène. */
+function rester() {
+  'worklet';
 }
 
 /** Traduit l'avance du parcours en entrée et sortie pour la scène de ce rang. */

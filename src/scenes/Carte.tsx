@@ -15,7 +15,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { scheduleOnRN } from 'react-native-worklets';
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import { borner, doux, partie, sortieDouce } from '@/dessin/calculs';
 import { imageDeCarte } from '@/dessin/fondDeCarte';
@@ -93,7 +93,7 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
     return [{ translateX: c.ex }, { translateY: c.ey }, { scale: c.k }, { translateX: -c.x }, { translateY: -c.y }];
   });
   const europe = useDerivedValue(() => partie(entree.get(), MOMENTS.europe[0], MOMENTS.europe[1]));
-  const assombri = useDerivedValue(() => 0.85 * partie(plongee.get(), 0.45, 1));
+  const assombri = useDerivedValue(() => 0.85 * partie(plongee.get(), 0.66, 1));
   const voileDeLecture = useDerivedValue(() => partie(entree.get(), MOMENTS.interface[0], 1) * (1 - plongee.get()));
 
   useAnimatedReaction(
@@ -160,7 +160,7 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
       'worklet';
       if (e.canceled) return;
       if (entree.get() < 1) {
-        scheduleOnRN(passerOuverture);
+        passerOuverture();
         return;
       }
       onde.set({ x: e.x, y: e.y });
@@ -184,7 +184,7 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
         }
       }
       if (vise < 0) return;
-      if (vise === centre) scheduleOnRN(continuer);
+      if (vise === centre) continuer();
       else allerVers(vise, 0);
     },
     onFinalize: () => {
@@ -296,7 +296,7 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
               plongee={plongee}
               presse={presse}
               toucher={() => {
-                if (ville === d.ville) continuer();
+                if (ville === d.ville) scheduleOnUI(continuer);
                 else {
                   choisirVille(d.ville);
                   position.set(withTiming(i, { duration: 400 }));

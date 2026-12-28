@@ -8,6 +8,7 @@ export type Etape = (typeof ETAPES)[number];
 export const ETAPES_JOUABLES: readonly Etape[] = ['carte', 'destination'];
 
 export function rang(etape: Etape): number {
+  'worklet';
   return ETAPES.indexOf(etape);
 }
 

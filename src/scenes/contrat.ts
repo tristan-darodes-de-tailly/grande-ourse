@@ -17,6 +17,7 @@ export interface ProprietesDeScene {
   /** Le système demande moins d'animations : les grands déplacements deviennent des fondus. */
   reduit: boolean;
   choisirVille: (ville: Ville) => void;
+  /** Fonction du fil d'affichage : le passage commence à l'instant du toucher. */
   continuer: () => void;
   revenir: () => void;
 }

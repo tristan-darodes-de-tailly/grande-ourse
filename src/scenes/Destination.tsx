@@ -1,5 +1,5 @@
-import { Canvas, Circle, Group, Image, Line, LinearGradient, Rect, vec } from '@shopify/react-native-skia';
-import { useState } from 'react';
+import { Canvas, Circle, Group, Image, Line, LinearGradient, Rect, Skia, vec } from '@shopify/react-native-skia';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { ReduceMotion, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
@@ -90,14 +90,13 @@ export function Destination({ entree, active, largeur, hauteur, ville, reduit, r
   });
   const gestes = useCompetingGestures(glisser, toucher);
 
-  const fond = useDerivedValue(() => partie(entree.get(), s(0.55), s(0.9)));
+  const fond = useDerivedValue(() => partie(entree.get(), s(0.66), s(0.98)));
   const fondu = useDerivedValue(() => (reduit ? partie(entree.get(), s(0.5), s(1)) : 1));
   // La fiche monte : tout le décor recule vers le haut et rapetisse, comme vu d'un train qui s'éloigne.
   const recul = useDerivedValue(() => {
     const f = fiche.get();
     return [{ translateX: largeur / 2 }, { translateY: horizon - f * (course - 14) }, { scale: 1 - 0.36 * f }, { translateX: -largeur / 2 }, { translateY: -horizon }];
   });
-  const eau = useDerivedValue(() => partie(entree.get(), s(0.75), s(1.1)));
   const p1 = useDerivedValue(() => ({ x: (largeur / 2) * (1 - sortieDouce(partie(entree.get(), s(0.5), s(0.9)))), y: horizon }));
   const p2 = useDerivedValue(() => ({ x: (largeur / 2) * (1 + sortieDouce(partie(entree.get(), s(0.5), s(0.9)))), y: horizon }));
   const traitHorizon = useDerivedValue(() => partie(entree.get(), s(0.48), s(0.6)) * (1 - 0.6 * partie(entree.get(), s(1.1), s(1.6))));
@@ -125,6 +124,8 @@ export function Destination({ entree, active, largeur, hauteur, ville, reduit, r
   const mesurerHaut = (e: LayoutChangeEvent) => setHauteurHaut(Math.round(e.nativeEvent.layout.height));
   const mesurerBas = (e: LayoutChangeEvent) => setHauteurBas(Math.round(e.nativeEvent.layout.height));
 
+  // Rien de la ville ne se voit sous l'horizon : elle en sort, comme un décor de théâtre.
+  const auDessus = useMemo(() => Skia.XYWHRect(-largeur, -hauteur, largeur * 3, hauteur + horizon + 1), [hauteur, horizon, largeur]);
   const ciel = CIELS[ville];
   const commun = { entree, doigt, horloge, largeur, horizon, echelle, reduit };
   const hautDeLune = Math.max(basDuNom(marges.top, tailleDuNom(largeur, destination.nom.length)) + 34, horizon - 300 * echelle);
@@ -140,6 +141,7 @@ export function Destination({ entree, active, largeur, hauteur, ville, reduit, r
             <CielEtoile largeur={largeur} hauteur={hauteur} entree={entree} doigt={doigt} fiche={fiche} />
           </Group>
           <Group transform={recul} opacity={fondu}>
+            <Group clip={auDessus}>
             <Group opacity={fond}>
               <Lune x={largeur * 0.8} y={hautDeLune} horizon={horizon} entree={entree} doigt={doigt} fiche={fiche} />
             </Group>
@@ -153,7 +155,8 @@ export function Destination({ entree, active, largeur, hauteur, ville, reduit, r
             <PlanDeVille {...commun} plan={premier} profondeur={2} socle={TONS[2].corps}>
               {ville === 'vienne' ? <Convoi horloge={horloge} sorte="tram" /> : null}
             </PlanDeVille>
-            <Group opacity={eau}>
+            </Group>
+            <Group opacity={fond}>
               <Rect x={-largeur} y={horizon} width={largeur * 3} height={hauteur}>
                 <LinearGradient start={vec(0, horizon)} end={vec(0, horizon + 110)} colors={['#2A2654', couleurs.nuit]} />
               </Rect>

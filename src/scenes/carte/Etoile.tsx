@@ -77,7 +77,8 @@ export function Etoile({ rang, carte, nom, police, camera, entree, largeur, haut
     const p = proche.get() * partie(entree.get(), 0.75, 1);
     return [{ scale: Math.max(0, allumage.get() * (22 + 34 * p + 5 * p * Math.sin(horloge.get() * 2.4 + rang)) * (1 + 6 * plongee.get() * p)) }];
   });
-  const presence = useDerivedValue(() => 1 - (1 - proche.get()) * partie(plongee.get(), 0, 0.5));
+  // Pendant la plongée, l'étoile s'efface devant les lumières de la ville qu'elle cachait.
+  const presence = useDerivedValue(() => 1 - partie(plongee.get(), 0.4 * proche.get(), 0.42 + 0.16 * proche.get()));
   // Une étoile qui passe sous l'en-tête garde sa lumière mais tait son nom.
   const lisible = useDerivedValue(() => partie(point.get().y, HAUT_LISIBLE, HAUT_LISIBLE + 40) * partie(entree.get(), 0.72, 0.9) * (0.62 + 0.38 * proche.get()) * (1 - partie(plongee.get(), 0, 0.35)));
   const etiquette = useDerivedValue(() => {

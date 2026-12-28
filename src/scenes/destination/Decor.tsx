@@ -19,9 +19,9 @@ export const s = (secondes: number) => {
 /** Décalage au doigt : le premier plan bouge trois fois plus que le lointain. */
 export const PARALLAXE = [0.19, 0.38, 0.57] as const;
 const LEVER = [
-  [0.6, 1.35],
-  [0.74, 1.55],
-  [0.9, 1.75],
+  [0.72, 1.4],
+  [0.86, 1.6],
+  [1.0, 1.8],
 ] as const;
 
 interface PlanProps {
@@ -44,7 +44,7 @@ export function PlanDeVille({ plan, profondeur, entree, doigt, horloge, largeur,
   const part = PARALLAXE[profondeur];
   const place = useDerivedValue(() => {
     const leve = reduit ? 1 : rebond(partie(entree.get(), s(debut), s(fin)), 1.15);
-    return [{ translateX: largeur / 2 + doigt.get() * part }, { translateY: horizon + (1 - leve) * HAUT * 1.12 * echelle }, { scale: echelle }];
+    return [{ translateX: largeur / 2 + doigt.get() * part }, { translateY: horizon + (1 - leve) * HAUT * echelle }, { scale: echelle }];
   });
   return (
     <Group transform={place}>

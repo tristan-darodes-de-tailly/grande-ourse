@@ -27,17 +27,17 @@ function vueDuCiel(taillePoint: number, nombre: number, graine: number) {
   }
   return trace.build();
 }
-const LAMPES = vueDuCiel(0.24, 330, 7);
-const GRANDES_LAMPES = vueDuCiel(0.42, 70, 11);
+const LAMPES = vueDuCiel(0.36, 330, 7);
+const GRANDES_LAMPES = vueDuCiel(0.62, 70, 11);
 const DOME = [voile(couleurs.or, 0.5), voile('#E88A4A', 0.2), voile(couleurs.or, 0)];
 
 /** Pendant la plongée, l'étoile se révèle : ce sont les lumières d'une ville. */
 export function Lumieres({ camera, position, plongee }: { camera: SharedValue<Camera>; position: SharedValue<number>; plongee: SharedValue<number> }) {
   const lieu = useDerivedValue(() => {
     const i = Math.min(X_VILLES.length - 1, Math.max(0, Math.round(position.get())));
-    return [{ translateX: X_VILLES[i] ?? 0 }, { translateY: Y_VILLES[i] ?? 0 }];
+    return [{ translateX: X_VILLES[i] ?? 0 }, { translateY: Y_VILLES[i] ?? 0 }, { scale: 2 }];
   });
-  const opacite = useDerivedValue(() => partie(plongee.get(), 0.12, 0.45));
+  const opacite = useDerivedValue(() => partie(plongee.get(), 0.2, 0.42));
   return (
     <Group transform={lieu} opacity={opacite}>
       <Circle cx={0} cy={0} r={46}>
