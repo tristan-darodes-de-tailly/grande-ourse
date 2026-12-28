@@ -13,5 +13,8 @@ function chasse(lettre: string): number {
 
 export const tailleDuNom = (largeur: number, nom: string) => Math.floor(Math.min(104, (largeur - 40) / [...nom].reduce((l, c) => l + chasse(c), 0)));
 
+/** Sous cette hauteur d'écran, les vignettes se resserrent pour tenir toutes les trois. */
+export const ECRAN_COURT = 760;
+
 /** Taille des monuments : ceux des petits écrans rapetissent, sans jamais laisser voir le bord du décor. */
 export const echelleDeLaVille = (largeur: number, hauteur: number) => Math.min(1.08, Math.max(0.8, largeur / 411), Math.max(0.8, hauteur / 880));

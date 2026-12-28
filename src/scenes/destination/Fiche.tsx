@@ -19,13 +19,14 @@ interface Props {
   course: number;
   entree: SharedValue<number>;
   fiche: SharedValue<number>;
+  serree: boolean;
   basculer: () => void;
   mesurerHaut: (e: LayoutChangeEvent) => void;
   mesurerBas: (e: LayoutChangeEvent) => void;
 }
 
 /** La fiche du trajet : horaires et arrêts au repos ; les vignettes « à l'arrivée » viennent quand on la monte. */
-export function Fiche({ destination, haut, course, entree, fiche, basculer, mesurerHaut, mesurerBas }: Props) {
+export function Fiche({ destination, haut, course, entree, fiche, serree, basculer, mesurerHaut, mesurerBas }: Props) {
   const style = useAnimatedStyle(() => ({
     transform: [{ translateY: (1 - rebond(partie(entree.get(), s(1), s(1.65)), 0.8)) * 420 - course * fiche.get() }],
   }));
@@ -75,14 +76,14 @@ export function Fiche({ destination, haut, course, entree, fiche, basculer, mesu
         </View>
         <LigneDesArrets arrets={arrets} entree={entree} />
       </View>
-      <View onLayout={mesurerBas} style={styles.arrivee}>
+      <View onLayout={mesurerBas} style={[styles.arrivee, serree && styles.arriveeSerree]}>
         <Animated.View style={titre}>
           <Text style={[textes.sousTitre, styles.gare]} maxFontSizeMultiplier={1.2}>
             À l’arrivée
           </Text>
         </Animated.View>
         {destination.vignettes.map((v, i) => (
-          <CarteVignette key={v.titre} vignette={v} rang={i} fiche={fiche} dessinee={arrivee} />
+          <CarteVignette key={v.titre} vignette={v} rang={i} fiche={fiche} dessinee={arrivee} serree={serree} />
         ))}
       </View>
     </Animated.View>
@@ -134,14 +135,14 @@ function Noeud({ arret, place, bout, entree }: { arret: Arret; place: number; bo
   );
 }
 
-function CarteVignette({ vignette, rang, fiche, dessinee }: { vignette: Vignette; rang: number; fiche: SharedValue<number>; dessinee: boolean }) {
+function CarteVignette({ vignette, rang, fiche, dessinee, serree }: { vignette: Vignette; rang: number; fiche: SharedValue<number>; dessinee: boolean; serree: boolean }) {
   const style = useAnimatedStyle(() => {
     const t = partie(fiche.get(), 0.2 + rang * 0.2, 0.6 + rang * 0.2);
     return { opacity: Math.min(1, t * 2), transform: [{ translateX: (1 - sortieDouce(t)) * 150 }, { translateY: (1 - t) * 40 }, { rotate: `${(1 - sortieDouce(t)) * 9}deg` }] };
   });
   return (
-    <Animated.View style={[styles.vignette, style]}>
-      <View style={styles.dessin}>
+    <Animated.View style={[styles.vignette, serree && styles.vignetteSerree, style]}>
+      <View style={[styles.dessin, serree && styles.dessinSerre]}>
         {dessinee ? (
           <Canvas style={styles.toile}>
             <Path path={iconeDe(vignette.icone)} style="stroke" strokeWidth={2.2} strokeCap="round" strokeJoin="round" color={couleurs.encre} />
@@ -186,6 +187,9 @@ const styles = StyleSheet.create({
   heureArret: { color: couleurs.acier },
   arrivee: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, gap: 10 },
   vignette: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: 18, backgroundColor: couleurs.creme },
+  arriveeSerree: { paddingTop: 4, paddingBottom: 6, gap: 6 },
+  vignetteSerree: { padding: 7, gap: 10 },
+  dessinSerre: { width: 50, height: 50 },
   dessin: { width: 60, height: 60, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: couleurs.or },
   toile: { width: 48, height: 48 },
   texte: { flex: 1 },

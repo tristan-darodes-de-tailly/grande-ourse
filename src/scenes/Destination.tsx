@@ -16,7 +16,7 @@ import { textes } from '@/theme/textes';
 import type { ProprietesDeScene } from './contrat';
 import { CIELS, CielEtoile, Lune, PARALLAXE, PlanDeVille, Reflets, s } from './destination/Decor';
 import { Fiche, FOND_DE_FICHE } from './destination/Fiche';
-import { basDuNom, echelleDeLaVille, tailleDuNom } from './destination/miseEnPage';
+import { basDuNom, ECRAN_COURT, echelleDeLaVille, tailleDuNom } from './destination/miseEnPage';
 import { NomDeVille } from './destination/NomDeVille';
 import { Balise, Convoi, Gondole, GrandeRoue } from './destination/Vivants';
 
@@ -120,6 +120,7 @@ export function Destination({ entree, active, largeur, hauteur, ville, reduit, r
           course={course}
           entree={entree}
           fiche={fiche}
+          serree={hauteur < ECRAN_COURT}
           basculer={() => poserFiche(fiche.get() < 0.5)}
           mesurerHaut={mesurerHaut}
           mesurerBas={mesurerBas}
@@ -169,9 +170,11 @@ const Toile = memo(function Toile({ ville, largeur, hauteur, horizon, course, ha
   const fond = useDerivedValue(() => partie(entree.get(), s(0.66), s(0.98)));
   const fondu = useDerivedValue(() => (reduit ? partie(entree.get(), s(0.5), s(1)) : 1));
   // La fiche monte : tout le décor recule vers le haut et rapetisse, comme vu d'un train qui s'éloigne.
+  // Assez petit pour tenir au-dessus d'elle, assez grand pour que le décor aille toujours d'un bord à l'autre.
+  const taille = Math.max((largeur * 1.04) / (2 * LARGE * echelle), Math.min(0.64, (horizon - course - 20) / (330 * echelle)));
   const recul = useDerivedValue(() => {
     const f = fiche.get();
-    return [{ translateX: largeur / 2 }, { translateY: horizon - f * (course - 14) }, { scale: 1 - 0.36 * f }, { translateX: -largeur / 2 }, { translateY: -horizon }];
+    return [{ translateX: largeur / 2 }, { translateY: horizon - f * (course - 14) }, { scale: 1 - (1 - taille) * f }, { translateX: -largeur / 2 }, { translateY: -horizon }];
   });
   const p1 = useDerivedValue(() => ({ x: (largeur / 2) * (1 - sortieDouce(partie(entree.get(), s(0.5), s(0.9)))), y: horizon }));
   const p2 = useDerivedValue(() => ({ x: (largeur / 2) * (1 + sortieDouce(partie(entree.get(), s(0.5), s(0.9)))), y: horizon }));
