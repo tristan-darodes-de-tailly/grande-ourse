@@ -182,6 +182,7 @@ const Toile = memo(function Toile({ ville, largeur, hauteur, horizon, course, ha
   const refletMilieu = useDerivedValue(() => [{ translateX: largeur / 2 + doigt.get() * PARALLAXE[1] }, { translateY: horizon }, { scaleX: echelle }, { scaleY: -echelle * 0.42 }]);
   const refletPremier = useDerivedValue(() => [{ translateX: largeur / 2 + doigt.get() * PARALLAXE[2] }, { translateY: horizon }, { scaleX: echelle }, { scaleY: -echelle * 0.42 }]);
   const opaciteReflet = useDerivedValue(() => 0.42 * partie(entree.get(), s(1.3), s(1.8)));
+  const surLeau = useDerivedValue(() => partie(entree.get(), s(1.2), s(1.45)));
   const devant = useDerivedValue(() => [{ translateX: largeur / 2 + doigt.get() * 0.66 }, { translateY: horizon + (1 - partie(entree.get(), s(1.2), s(1.8))) * 90 }, { scale: echelle }]);
 
   const queue = useDerivedValue(() => {
@@ -235,7 +236,7 @@ const Toile = memo(function Toile({ ville, largeur, hauteur, horizon, course, ha
             </Group>
           </Group>
         </Group>
-        <Group transform={devant}>
+        <Group transform={devant} opacity={surLeau}>
           <Reflets horloge={horloge} entree={entree} />
           {ville === 'venise' ? (
             <>

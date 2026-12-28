@@ -95,7 +95,7 @@ function Plateau({ largeur, hauteur }: { largeur: number; hauteur: number }) {
   // La ville au centre de la carte se dessine d'avance, une fois la caméra posée : la plongée part sans attendre.
   const echelle = echelleDeLaVille(largeur, hauteur);
   useEffect(() => {
-    const attente = setTimeout(() => preparerVille(ville, echelle), 450);
+    const attente = setTimeout(() => preparerVille(ville, echelle, 130), 450);
     return () => clearTimeout(attente);
   }, [echelle, ville]);
 

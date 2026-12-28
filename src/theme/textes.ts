@@ -26,3 +26,15 @@ export const textes = {
   heurePetite: corps('chiffre', 12),
   prix: { ...corps('titre', 30, 1.28), paddingHorizontal: 4 },
 } satisfies Record<string, TextStyle>;
+
+/** Chasse des lettres de la sérif, en fraction du corps : relevée à l'écran, elle évite d'attendre une mesure pour choisir le corps. */
+function chasse(lettre: string): number {
+  if (/[ilj]/.test(lettre)) return 0.36;
+  if (/[mwMW]/.test(lettre)) return 0.98;
+  return /[A-Z]/.test(lettre) ? 0.76 : 0.63;
+}
+
+/** Le plus grand corps, jusqu'à `maximum`, qui garde ce mot sur une ligne de cette largeur. */
+export function corpsPourTenir(mot: string, largeur: number, maximum: number): number {
+  return Math.floor(Math.min(maximum, largeur / [...mot].reduce((l, c) => l + chasse(c), 0)));
+}

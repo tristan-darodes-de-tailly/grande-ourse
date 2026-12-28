@@ -21,7 +21,7 @@ type Dessin = Record<'lointain' | 'milieu' | 'premier', (c: Crayon) => void>;
 // À dessiner : rome, barcelone, copenhague, prague.
 const DESSINS: Partial<Record<Ville, Dessin>> = { vienne, venise, berlin };
 
-function dessinerPlan(dessin: (c: Crayon) => void, profondeur: number, graine: number, finesse: number): Plan {
+function dessinerPlan(dessin: (c: Crayon) => void, profondeur: number, graine: number, finesse: number, attente: number): Plan {
   const enregistreur = Skia.PictureRecorder();
   const l = LARGE * 2 * finesse;
   const h = HAUT * finesse;
@@ -31,7 +31,9 @@ function dessinerPlan(dessin: (c: Crayon) => void, profondeur: number, graine: n
   const crayon = new Crayon(toile, TONS[profondeur] ?? TONS[0], graine);
   dessin(crayon);
   const image = makeMutable<SkImage | null>(null);
-  mettreEnImage(image, enregistreur.finishRecordingAsPicture(), l, h);
+  const dessinFini = enregistreur.finishRecordingAsPicture();
+  if (attente) setTimeout(() => mettreEnImage(image, dessinFini, l, h), attente);
+  else mettreEnImage(image, dessinFini, l, h);
   return { image, lots: crayon.finir() };
 }
 
@@ -39,8 +41,11 @@ const pretes = new Map<string, readonly [Plan, Plan, Plan]>();
 /** La ville affichée et la dernière quittée : au-delà, la mémoire d'images d'un téléphone se remplit pour rien. */
 const GARDEES = 2;
 
-/** Dessine une ville une seule fois. Appelée dès que sa carte est au centre : au toucher, tout est prêt. */
-export function preparerVille(ville: Ville, echelle: number): readonly [Plan, Plan, Plan] {
+/**
+ * Dessine une ville une seule fois. Appelée dès que sa carte est au centre : au toucher, tout est prêt.
+ * `ecart` espace la fabrication des trois plans, en millisecondes, pour que la carte continue de bouger pendant ce temps.
+ */
+export function preparerVille(ville: Ville, echelle: number, ecart = 0): readonly [Plan, Plan, Plan] {
   const cle = `${ville}/${echelle.toFixed(3)}`;
   const connue = pretes.get(cle);
   if (connue) {
@@ -51,7 +56,7 @@ export function preparerVille(ville: Ville, echelle: number): readonly [Plan, Pl
   const { lointain, milieu, premier } = DESSINS[ville] ?? generique;
   const graine = 100 * (VILLES.indexOf(ville) + 1);
   const finesse = echelle * Math.min(3, PixelRatio.get());
-  const plans = [dessinerPlan(lointain, 0, graine, finesse), dessinerPlan(milieu, 1, graine + 1, finesse), dessinerPlan(premier, 2, graine + 2, finesse)] as const;
+  const plans = [dessinerPlan(lointain, 0, graine, finesse, 0), dessinerPlan(milieu, 1, graine + 1, finesse, ecart), dessinerPlan(premier, 2, graine + 2, finesse, 2 * ecart)] as const;
   pretes.set(cle, plans);
   for (const ancienne of pretes.keys()) {
     if (pretes.size <= GARDEES) break;

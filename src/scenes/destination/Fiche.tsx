@@ -1,5 +1,5 @@
 import { Canvas, Path } from '@shopify/react-native-skia';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -31,8 +31,14 @@ export function Fiche({ destination, haut, course, entree, fiche, serree, bascul
     transform: [{ translateY: (1 - rebond(partie(entree.get(), s(1), s(1.65)), 0.8)) * 420 - course * fiche.get() }],
   }));
   const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: `${45 + 180 * fiche.get()}deg` }] }));
-  // Trois petites toiles de plus à créer : elles attendent la fin du passage.
+  // Trois petites toiles de plus à créer : elles attendent la fin du passage, puis viennent une par une.
   const [arrivee, setArrivee] = useState(false);
+  const [dessinees, setDessinees] = useState(0);
+  useEffect(() => {
+    if (!arrivee || dessinees >= destination.vignettes.length) return;
+    const attente = setTimeout(() => setDessinees(dessinees + 1), 120);
+    return () => clearTimeout(attente);
+  }, [arrivee, dessinees, destination]);
   useAnimatedReaction(
     () => entree.get() >= 1,
     (fini, avant) => {
@@ -83,7 +89,7 @@ export function Fiche({ destination, haut, course, entree, fiche, serree, bascul
           </Text>
         </Animated.View>
         {destination.vignettes.map((v, i) => (
-          <CarteVignette key={v.titre} vignette={v} rang={i} fiche={fiche} dessinee={arrivee} serree={serree} />
+          <CarteVignette key={v.titre} vignette={v} rang={i} fiche={fiche} dessinee={i < dessinees} serree={serree} />
         ))}
       </View>
     </Animated.View>

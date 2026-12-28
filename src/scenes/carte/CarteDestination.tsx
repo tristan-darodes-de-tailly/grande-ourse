@@ -5,7 +5,7 @@ import { partie, sortieDouce } from '@/dessin/calculs';
 import { dureeDuTrajet, type Destination } from '@/domaine/destinations';
 import { duree, heure } from '@/domaine/heures';
 import { couleurs, voile } from '@/theme/couleurs';
-import { textes } from '@/theme/textes';
+import { corpsPourTenir, textes } from '@/theme/textes';
 
 import { MOMENTS } from './constellation';
 
@@ -52,7 +52,7 @@ export function CarteDestination({ destination, rang, largeur, pas, position, en
       style={[styles.carte, { width: largeur, marginLeft: -largeur / 2 }, style]}
     >
       <View style={styles.trajet}>
-        <Text style={[textes.ville, styles.ville]} maxFontSizeMultiplier={1.15}>
+        <Text style={[textes.ville, styles.ville, { fontSize: corpsPourTenir(destination.nom, largeur - TALON - 36, 32) }]} maxFontSizeMultiplier={1}>
           {destination.nom}
         </Text>
         <Text style={[textes.courant, styles.duree]} maxFontSizeMultiplier={1.2}>
