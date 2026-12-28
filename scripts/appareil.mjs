@@ -202,9 +202,11 @@ function journal(action) {
   }
   console.log(`serveur : ${graves.length} erreur(s) ou avertissement(s) depuis le repère`);
   for (const [bloc, n] of compte) console.log(`--- ${n} fois\n${bloc}`);
-  const natif = tente(() => sh(adb, ['logcat', '-d', '-v', 'brief', 'AndroidRuntime:E', 'ReactNativeJS:W', 'ReactNative:E', '*:S']))
+  // Une erreur levée dans le fil d'affichage n'arrive pas au serveur : elle n'existe que dans le journal du système,
+  // sous l'étiquette « unknown:ReactNative », que les filtres de logcat ne savent pas nommer.
+  const natif = tente(() => sh(adb, ['logcat', '-d', '-v', 'brief', '*:W'], { maxBuffer: 64 * 1024 * 1024 }))
     .split('\n')
-    .filter((l) => l.trim() && !l.startsWith('-----'));
+    .filter((l) => /^(E|F)\/(AndroidRuntime|ReactNative|unknown:ReactNative)|^[WEF]\/ReactNativeJS/.test(l));
   console.log(`appareil : ${natif.length} ligne(s) d'erreur`);
   if (natif.length) console.log(natif.slice(-40).join('\n'));
 }
