@@ -44,13 +44,14 @@ export function Voyageur({ rang, presence, sens, sortie, horloge, x, sol, porte,
 
   const pas = useDerivedValue(() => {
     const v = partie(presence.get(), 0, MARCHE);
-    const monte = doux(moment(sortie.get(), 'montee'));
+    // Seuls montent ceux qui sont sur le quai.
+    const monte = v > 0 ? doux(moment(sortie.get(), 'montee')) : 0;
     const depart = -60 * taille;
     const place = depart + (x - depart) * (1 - (1 - v) ** 1.5);
     const ici = melanger(place, porte, monte);
     // Les pieds suivent le sol : l'angle des jambes vient de la distance, pas du temps.
     const enMarche = Math.max(v < 1 ? borner((1 - v) * 7) : 0, borner(4 * monte * (1 - monte) * 1.6));
-    return { x: ici, monte, enMarche, phase: (ici / (allure.hanche * taille * FOULEE)) * Math.PI * 2, visible: v > 0 && monte < 1 };
+    return { x: ici, monte, enMarche, phase: (ici / (allure.hanche * taille * FOULEE)) * Math.PI * 2 };
   });
   const corps = useDerivedValue(() => {
     const { x: ici, monte, enMarche, phase } = pas.get();
@@ -58,11 +59,11 @@ export function Voyageur({ rang, presence, sens, sortie, horloge, x, sol, porte,
     return [
       { translateX: ici },
       { translateY: melanger(sol, bordDuQuai, monte) - Math.abs(Math.cos(phase)) * 3.4 * enMarche * taille },
-      { scaleX: taille * regard * (1 - 0.1 * monte) },
+      // Sur le marchepied, il se tourne vers la porte et disparaît dans l'embrasure.
+      { scaleX: taille * regard * (1 - 0.1 * monte) * (1 - partie(monte, 0.86, 1)) },
       { scaleY: taille * (1 - 0.1 * monte) },
     ];
   });
-  const opacite = useDerivedValue(() => (pas.get().visible ? 1 - partie(pas.get().monte, 0.8, 1) : 0));
   const jambeProche = useDerivedValue(() => [{ translateY: -allure.hanche }, { rotate: 0.52 * Math.sin(pas.get().phase) * pas.get().enMarche + 0.05 }]);
   const jambeLoin = useDerivedValue(() => [{ translateY: -allure.hanche }, { rotate: -0.52 * Math.sin(pas.get().phase) * pas.get().enMarche - 0.05 }]);
   const pose = useDerivedValue(() => rebond(partie(presence.get(), MARCHE, 1), 2.4) * (1 - partie(sortie.get(), 0.5, 0.55)));
@@ -87,7 +88,7 @@ export function Voyageur({ rang, presence, sens, sortie, horloge, x, sol, porte,
   const ballon = useDerivedValue(() => [{ translateX: -9 }, { translateY: -34 }, { rotate: 0.07 * Math.sin(horloge.get() * 1.3) - 0.34 * pas.get().enMarche }]);
 
   return (
-    <Group transform={corps} opacity={opacite}>
+    <Group transform={corps}>
       <Group transform={OMBRE}>
         <Circle cx={0} cy={0} r={26} color="#1A143055" />
       </Group>

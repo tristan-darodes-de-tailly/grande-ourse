@@ -8,6 +8,7 @@ import type { Ville } from '@/domaine/destinations';
 import { placesPrises, planDeVoiture } from '@/domaine/voitures';
 import { couleurs } from '@/theme/couleurs';
 
+import { Montrer } from '../train/Montrer';
 import { enregistrer } from '../train/pinceau';
 import type { Camera, Transformation } from './camera';
 import { CONFORTS, LARGE, LONG, PAS, SOUFFLET } from './geometrie';
@@ -23,11 +24,10 @@ interface Props {
   repere: SharedValue<Transformation>;
   literies: readonly Literie[];
   horloge: SharedValue<number>;
-  /** 0 vu du quai, 1 vu de dessus : la largeur du train se déploie. Absent : vu de dessus. */
+  /** 0 vu du quai, 1 vu de dessus : la largeur du train et du sol se déploie. Absent : vu de dessus. */
   deploye?: SharedValue<number>;
   /** 0 toits fermés, 1 le toit de la voiture sous la caméra s'ouvre. Absent : ouvert. */
   ouvert?: SharedValue<number>;
-  sol?: SharedValue<number>;
   /** Ce qui bouge avec le train sans être vu de dessus : son profil, pendant la bascule. */
   profil?: ReactNode;
   /**
@@ -38,7 +38,7 @@ interface Props {
 }
 
 /** Le train vu de dessus : la locomotive, les trois voitures, leurs places et leurs toits. */
-export function TrainDessus({ ville, nuit, camera, repere, literies, horloge, deploye, ouvert, sol, profil, children }: Props) {
+export function TrainDessus({ ville, nuit, camera, repere, literies, horloge, deploye, ouvert, profil, children }: Props) {
   const chiffres = usePolice(12);
   const grands = usePolice(60);
   const fixes = useMemo(
@@ -66,10 +66,8 @@ export function TrainDessus({ ville, nuit, camera, repere, literies, horloge, de
 
   return (
     <Group transform={repere}>
-      <Group opacity={sol ?? 1}>
-        <Picture picture={fixes.sol} />
-      </Group>
       <Group transform={largeur}>
+        <Picture picture={fixes.sol} />
         <Group transform={AVANT}>
           <Picture picture={fixes.loco} />
         </Group>
@@ -103,26 +101,23 @@ const MOITIES = [Skia.XYWHRect(0, 0, LARGE / 2, LONG), Skia.XYWHRect(LARGE / 2, 
 function Voiture({ rang, camera, ouvert, interieur, toit, children }: { rang: number; camera: Camera; ouvert?: SharedValue<number>; interieur: Dessin; toit: Dessin; children: ReactNode }) {
   const { voiture } = camera;
   const ouverture = useDerivedValue(() => borner(1.9 - 2.6 * Math.abs(voiture.get() - rang)) * (ouvert ? ouvert.get() : 1));
-  const dedans = useDerivedValue(() => (ouverture.get() > 0 ? 1 : 0));
-  const dessus = useDerivedValue(() => (ouverture.get() < 1 ? 1 : 0));
+  const dedans = useDerivedValue(() => ouverture.get() > 0);
   const gauche = useDerivedValue(() => [{ scaleX: 1 - ouverture.get() }]);
   const droite = useDerivedValue(() => [{ translateX: LARGE }, { scaleX: 1 - ouverture.get() }, { translateX: -LARGE }]);
   return (
     <Group transform={[{ translateY: rang * PAS }]}>
-      <Group opacity={dedans}>
+      <Montrer si={dedans}>
         <Picture picture={interieur} />
         {children}
-      </Group>
-      <Group opacity={dessus}>
-        <Group transform={gauche}>
-          <Group clip={MOITIES[0]}>
-            <Picture picture={toit} />
-          </Group>
+      </Montrer>
+      <Group transform={gauche}>
+        <Group clip={MOITIES[0]}>
+          <Picture picture={toit} />
         </Group>
-        <Group transform={droite}>
-          <Group clip={MOITIES[1]}>
-            <Picture picture={toit} />
-          </Group>
+      </Group>
+      <Group transform={droite}>
+        <Group clip={MOITIES[1]}>
+          <Picture picture={toit} />
         </Group>
       </Group>
     </Group>

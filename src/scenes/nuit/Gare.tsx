@@ -1,7 +1,7 @@
 import { Canvas, Circle, Group, Path, Picture, RadialGradient, Rect, Skia, vec, type SkPath } from '@shopify/react-native-skia';
 import { memo, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
-import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useDerivedValue, type SharedValue } from 'react-native-reanimated';
 
 import { borner, doux, melanger, partie, rebond, sortieDouce } from '@/dessin/calculs';
 import { HAUT_DU_LAMPADAIRE, dessinerCadran, dessinerColonne, dessinerLampadaire, dessinerMarquise, dessinerQuai, dessinerToits, dessinerVoie } from '@/dessin/gare/decor';
@@ -10,6 +10,7 @@ import { usePolice } from '@/dessin/gare/police';
 import { Tableau } from '@/dessin/gare/Tableau';
 import { moment } from '@/dessin/gare/temps';
 import { useHorloge } from '@/dessin/horloge';
+import { Montrer } from '@/dessin/train/Montrer';
 import { enregistrer } from '@/dessin/train/pinceau';
 import { HAUTEUR, NEZ, PORTE, QUEUE, dessinerProfil } from '@/dessin/train/profil';
 import { hautDeVoiture } from '@/dessin/voiture/geometrie';
@@ -77,7 +78,7 @@ export const Gare = memo(function Gare({ largeur, hauteur, marges, reduit, nuits
   const obscurite = useDerivedValue(() => Math.max(2 * moment(sortie.get(), 'jour'), 1.25 * veillee.get()));
 
   // Le décor entre par la droite, comme poussé sur une scène ; la marquise et ce qui y pend descendent des cintres.
-  const fondu = useDerivedValue(() => (reduit ? entree.get() : 1));
+  const fondu = useAnimatedStyle(() => ({ opacity: reduit ? entree.get() : 1 }));
   // `entree` se lit dans chaque valeur dérivée : cachée dans une fonction, elle ne la ferait pas recalculer.
   const e = (avancee: number, debut: number, fin: number) => {
     'worklet';
@@ -121,15 +122,15 @@ export const Gare = memo(function Gare({ largeur, hauteur, marges, reduit, nuits
     return [{ translateX: arretDuTrain + course * reste - tangage }, { translateY: toit }, { scale: zoom }];
   });
   // Une fois la bascule commencée, c'est la scène de la voiture qui dessine le train.
-  const trainVisible = useDerivedValue(() => (moment(sortie.get(), 'train') > 0 && moment(sortie.get(), 'bascule') < 0.06 && !reduit ? 1 : 0));
+  const trainVisible = useDerivedValue(() => moment(sortie.get(), 'train') > 0 && moment(sortie.get(), 'bascule') < 0.06 && !reduit);
 
   const aiguilles = { depart, apresMidi: APRES_MIDI };
   const taille = Math.min(1, cielLibre / 280);
   const porte = largeur / 2 + (PORTE - arret) * zoom;
 
   return (
-    <Canvas style={StyleSheet.absoluteFill}>
-      <Group opacity={fondu}>
+    <Animated.View style={[StyleSheet.absoluteFill, fondu]}>
+      <Canvas style={StyleSheet.absoluteFill}>
         <Group>
           <Ciel largeur={largeur} horizon={horizon} obscurite={obscurite} horloge={horloge} />
           <Lune nuits={nuits} position={position} obscurite={obscurite} largeur={largeur} haut={sousLeTableau + cielLibre * 0.3} horizon={horizon} />
@@ -141,9 +142,11 @@ export const Gare = memo(function Gare({ largeur, hauteur, marges, reduit, nuits
         <Group transform={lieuDuQuai}>
           <Picture picture={dessins.voie} />
         </Group>
-        <Group transform={train} opacity={trainVisible}>
-          <Picture picture={profil} />
-        </Group>
+        <Montrer si={trainVisible}>
+          <Group transform={train}>
+            <Picture picture={profil} />
+          </Group>
+        </Montrer>
         <Group transform={lieuDuQuai}>
           <Picture picture={dessins.quai} />
           <Rect x={-20} y={0} width={largeur + 40} height={profondeur} color={couleurs.nuit} opacity={nuitSurLeQuai} />
@@ -183,8 +186,8 @@ export const Gare = memo(function Gare({ largeur, hauteur, marges, reduit, nuits
         <Group transform={lieuDuTableau}>
           <Tableau largeur={largeur} texte={texte} dejaEcrit={dejaEcrit} />
         </Group>
-      </Group>
-    </Canvas>
+      </Canvas>
+    </Animated.View>
   );
 });
 

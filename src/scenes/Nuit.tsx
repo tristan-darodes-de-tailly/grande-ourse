@@ -8,7 +8,6 @@ import { vibrer } from '@/composants/vibrer';
 import { borner, doux, partie, rebond, sortieDouce } from '@/dessin/calculs';
 import { PANNEAU_NUIT, niveauDuQuai, type Marges } from '@/dessin/gare/miseEnPage';
 import { caseEn, enLettres } from '@/dessin/gare/palettes';
-import { moment } from '@/dessin/gare/temps';
 import { libelleLong, majoration, nuitsAVenir } from '@/domaine/calendrier';
 import { DESTINATIONS, type Ville } from '@/domaine/destinations';
 import { VOYAGEURS_MAX } from '@/domaine/etapes';
@@ -160,11 +159,10 @@ function SurLeQuai({ entree: passage, sortie, active, largeur, hauteur, ville, r
 
   const panneau = useAnimatedStyle(() => {
     const arrive = reduit ? entree.get() : sortieDouce(arrivee(entree.get(), 0.85, 1.4));
-    const part = doux(partie(moment(sortie.get(), 'bascule'), 0, 1));
+    // Dès qu'on monte à bord, les commandes s'en vont : tout l'écran est au soir qui tombe.
+    const part = doux(partie(sortie.get(), 0.01, 0.13));
     return { opacity: reduit ? arrive * (1 - sortie.get()) : 1, transform: [{ translateY: reduit ? 0 : (1 - arrive + part) * (PANNEAU_NUIT + marges.bottom + 20) }] };
   });
-  // Dès qu'on monte à bord, les commandes s'effacent : on regarde le soir tomber.
-  const commandes = useAnimatedStyle(() => ({ opacity: 1 - 0.75 * partie(sortie.get(), 0, 0.08) }));
   const entete = useAnimatedStyle(() => {
     const t = reduit ? entree.get() : arrivee(entree.get(), 0.6, 1.1);
     return { opacity: t * (1 - partie(sortie.get(), 0.02, 0.12)), transform: [{ translateX: -50 * (1 - rebond(t, 0.6)) }] };
@@ -209,7 +207,7 @@ function SurLeQuai({ entree: passage, sortie, active, largeur, hauteur, ville, r
 
       {commande ? (
       <Animated.View style={[styles.panneau, { height: PANNEAU_NUIT + marges.bottom, paddingBottom: marges.bottom + 14 }, panneau]}>
-        <Animated.View style={[styles.commandes, commandes]}>
+        <View style={styles.commandes}>
           <Text style={[textes.petit, styles.legende]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
             {nuit ? `Nuit du ${libelleLong(nuit)} · ${lune}` : ''}
           </Text>
@@ -234,7 +232,7 @@ function SurLeQuai({ entree: passage, sortie, active, largeur, hauteur, ville, r
               Monter à bord
             </Text>
           </Pressable>
-        </Animated.View>
+        </View>
       </Animated.View>
       ) : null}
     </>

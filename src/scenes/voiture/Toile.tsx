@@ -1,9 +1,9 @@
 import { Canvas, Group, Picture, RoundedRect } from '@shopify/react-native-skia';
 import { memo, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
-import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useDerivedValue, type SharedValue } from 'react-native-reanimated';
 
-import { doux, melanger, partie } from '@/dessin/calculs';
+import { doux, melanger } from '@/dessin/calculs';
 import { trainAQuai, type Marges } from '@/dessin/gare/miseEnPage';
 import { usePolice } from '@/dessin/gare/police';
 import { moment } from '@/dessin/gare/temps';
@@ -46,12 +46,11 @@ export const Toile = memo(function Toile({ ville, nuit, largeur, hauteur, marges
   const quai = trainAQuai(largeur, hauteur, marges);
   const centre = (zone.haut + zone.bas) / 2;
 
-  const visible = useDerivedValue(() => (reduit ? entree.get() : moment(entree.get(), 'bascule') > 0 ? 1 : 0));
+  // L'opacité est celle de la vue entière : dans la toile, elle ne s'appliquerait pas aux dessins enregistrés.
+  const visible = useAnimatedStyle(() => ({ opacity: reduit ? entree.get() : moment(entree.get(), 'bascule') > 0 ? 1 : 0 }));
   const angle = useDerivedValue(() => (reduit ? Math.PI / 2 : doux(moment(entree.get(), 'bascule')) * (Math.PI / 2)));
   const deploye = useDerivedValue(() => Math.sin(angle.get()));
   const cote = useDerivedValue(() => [{ rotate: Math.PI / 2 }, { scaleY: Math.cos(angle.get()) }]);
-  const coteVisible = useDerivedValue(() => (angle.get() < Math.PI / 2 - 0.01 ? 1 : 0));
-  const sol = useDerivedValue(() => (reduit ? 1 : partie(moment(entree.get(), 'bascule'), 0.1, 0.9)));
   const ouvert = useDerivedValue(() => (reduit ? 1 : doux(moment(entree.get(), 'toit'))));
 
   const { vue, recul } = camera;
@@ -75,8 +74,8 @@ export const Toile = memo(function Toile({ ville, nuit, largeur, hauteur, marges
   });
 
   return (
-    <Canvas style={StyleSheet.absoluteFill}>
-      <Group opacity={visible}>
+    <Animated.View style={[StyleSheet.absoluteFill, visible]}>
+      <Canvas style={StyleSheet.absoluteFill}>
         <TrainDessus
           ville={ville}
           nuit={nuit}
@@ -86,16 +85,15 @@ export const Toile = memo(function Toile({ ville, nuit, largeur, hauteur, marges
           horloge={horloge}
           deploye={deploye}
           ouvert={ouvert}
-          sol={sol}
           profil={
-            <Group transform={cote} opacity={coteVisible}>
+            <Group transform={cote}>
               <Picture picture={profil} />
             </Group>
           }
         >
           <RoundedRect rect={cadreRefuse} style="stroke" strokeWidth={4} color={couleurs.signal} opacity={alerte} />
         </TrainDessus>
-      </Group>
-    </Canvas>
+      </Canvas>
+    </Animated.View>
   );
 });
