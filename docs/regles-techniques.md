@@ -18,6 +18,7 @@ La cible est **Expo Go, en mode développement, sur un téléphone**. Un navigat
 
 - Une animation est une valeur partagée (`useSharedValue`) qui pilote des propriétés du dessin ou des styles animés. Pendant qu'une chose bouge, **aucun `setState`, aucun rendu React**.
 - L'état React ne change qu'à des moments discrets : changement d'étape, choix d'une ville, d'une place, d'une option.
+- Une scène lourde se monte en quelques temps prévus d'avance pendant son entrée (`useMontage`, dans `src/scenes/commun`) : c'est la seule exception. Chaque temps tombe pendant qu'autre chose bouge déjà à l'écran, jamais en réponse à un doigt qui glisse.
 - Du fil d'affichage vers React : `scheduleOnRN` (de `react-native-worklets`). De React vers le fil d'affichage : écrire dans une valeur partagée.
 
 ## 3. Ce qu'une fonction du fil d'affichage a le droit de capturer
@@ -40,15 +41,19 @@ Interdits : un objet ordinaire qui sert de boîte à drapeaux entre React et les
 - La taille de la toile vient de la toile elle-même (`onSize` ou `useCanvasSize`), jamais de `useWindowDimensions` : sur Android, la hauteur de la fenêtre n'inclut pas la zone des boutons du système.
 - Bornes par scène : 150 éléments animés au plus, 60 particules au plus. Les boucles d'ambiance s'arrêtent quand leur scène n'est pas à l'écran.
 - Le texte courant reste en composants `Text` au-dessus de la toile. Le texte dessiné dans la toile est réservé à ce qui bouge avec le dessin.
+- Une toile dont le dessin ne bouge pas passe par `ToileFixe` (`src/dessin`) : sans cela, il arrive qu'elle reste vide à son premier affichage sur un téléphone.
+- Dans un navigateur, une toile arrête les clics, même réglée pour les laisser passer. Une toile posée au-dessus de boutons s'entoure d'une vue `pointerEvents="none"`.
 
 ## 5. Mise en page : ce qu'on s'interdit pour l'iPhone
 
 - Chaque `Text` porte une hauteur de ligne explicite, d'au moins 1,25 fois le corps. Aucune hauteur fixe sur un conteneur de texte. Pas de `adjustsFontSizeToFit`.
 - Un titre en sérif garde au moins 4 points de marge à gauche et à droite : sans elle, l'iPhone rogne les débords des lettres.
 - Les zones du système (encoche, barre du bas) se lisent avec `useSafeAreaInsets`, partout, y compris pour ce qui est posé en position absolue.
-- La mise en page tient de 320 à 430 points de large. Elle se vérifie sur l'appareil virtuel en 411 points, et sur le web en 320 et 390.
+- La mise en page tient de 320 à 430 points de large. Elle se vérifie sur l'appareil virtuel en 411 points, puis aux dimensions d'un iPhone (`npm run appareil taille 390 844`, puis `taille 375 667`), et sur le web en 320 et 390.
 - Les libellés denses (tableau des départs, billet) plafonnent l'agrandissement des caractères avec `maxFontSizeMultiplier`.
 - Une cible tactile fait au moins 44 points de côté.
+- Un bouton ne vit jamais à l'intérieur d'un détecteur de glissement : un doigt qui dérive de quelques points annulerait l'appui. Un toucher simulé, parfaitement immobile, ne le montre pas.
+- Un toucher porte une distance maximale (`maxDistance`) dès qu'un balayage peut commencer au même endroit.
 
 ## 6. Structure
 
