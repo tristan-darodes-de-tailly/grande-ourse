@@ -92,21 +92,20 @@ export function Compostage({ entree, sortie, active, largeur, hauteur, reduit, c
     phase.set(1);
     tenu.set(withTiming(0, { duration: 120, ...SANS_REDUCTION }));
     derive.set(withTiming(0, { duration: 60, ...SANS_REDUCTION }));
-    tirage.set(withSequence(withTiming(course, { duration: 60, ...SANS_REDUCTION }), withDelay(560, withSpring(arrivee, { mass: 1, stiffness: 120, damping: 13, ...SANS_REDUCTION }))));
+    tirage.set(withSequence(ReduceMotion.Never, withTiming(course, { duration: 60, ...SANS_REDUCTION }), withDelay(560, withSpring(arrivee, { mass: 1, stiffness: 120, damping: 13, ...SANS_REDUCTION }), ReduceMotion.Never)));
     morsure.set(
-      withDelay(50, withSequence(withTiming(1, { duration: 70, easing: Easing.in(Easing.quad), ...SANS_REDUCTION }), withDelay(330, withTiming(0, { duration: 170, ...SANS_REDUCTION })))),
+      withDelay(50, withSequence(ReduceMotion.Never, withTiming(1, { duration: 70, easing: Easing.in(Easing.quad), ...SANS_REDUCTION }), withDelay(330, withTiming(0, { duration: 170, ...SANS_REDUCTION }), ReduceMotion.Never)), ReduceMotion.Never),
     );
-    secousse.set(withDelay(110, withSequence(withTiming(1, { duration: 1 }), withTiming(0, { duration: 620, ...SANS_REDUCTION }))));
-    envol.set(withDelay(110, withTiming(1, { duration: VOL * 1000, easing: Easing.linear, ...SANS_REDUCTION })));
-    frappe.set(withDelay(1080, withTiming(1, { duration: 150, easing: Easing.in(Easing.quad), ...SANS_REDUCTION })));
-    balance.set(withDelay(1220, withSequence(withTiming(1, { duration: 50, ...SANS_REDUCTION }), withSpring(0, { mass: 1, stiffness: 260, damping: 7, ...SANS_REDUCTION }))));
+    secousse.set(withDelay(110, withSequence(ReduceMotion.Never, withTiming(reduit ? 0.25 : 1, { duration: 1, ...SANS_REDUCTION }), withTiming(0, { duration: 620, ...SANS_REDUCTION })), ReduceMotion.Never));
+    envol.set(withDelay(110, withTiming(1, { duration: VOL * 1000, easing: Easing.linear, ...SANS_REDUCTION }), ReduceMotion.Never));
+    frappe.set(withDelay(1080, withTiming(1, { duration: 150, easing: Easing.in(Easing.quad), ...SANS_REDUCTION }), ReduceMotion.Never));
+    balance.set(withDelay(1220, withSequence(ReduceMotion.Never, withTiming(1, { duration: 50, ...SANS_REDUCTION }), withSpring(0, { mass: 1, stiffness: 260, damping: 7, ...SANS_REDUCTION })), ReduceMotion.Never));
     apres.set(
       withDelay(
         1250,
         withTiming(1, { duration: 750, easing: Easing.linear, ...SANS_REDUCTION }, (fini) => {
           if (fini) phase.set(2);
-        }),
-      ),
+        }), ReduceMotion.Never),
     );
     scheduleOnRN(emettre);
   };
@@ -151,17 +150,17 @@ export function Compostage({ entree, sortie, active, largeur, hauteur, reduit, c
       'worklet';
       if (e.canceled || entree.get() < 1) return;
       if (phase.get() === 2) {
-        balance.set(withSequence(withTiming(1, { duration: 90, ...SANS_REDUCTION }), withSpring(0, { mass: 1, stiffness: 200, damping: 6, ...SANS_REDUCTION })));
+        balance.set(withSequence(ReduceMotion.Never, withTiming(1, { duration: 90, ...SANS_REDUCTION }), withSpring(0, { mass: 1, stiffness: 200, damping: 6, ...SANS_REDUCTION })));
         return;
       }
       if (phase.get() !== 0 || e.y > comptoir || e.y < imprimante) return;
       if (e.y > fente - 40) {
         // La machine mord dans le vide.
-        morsure.set(withSequence(withTiming(1, { duration: 80, ...SANS_REDUCTION }), withTiming(0, { duration: 220, ...SANS_REDUCTION })));
-        secousse.set(withSequence(withTiming(0.4, { duration: 60, ...SANS_REDUCTION }), withTiming(0, { duration: 300, ...SANS_REDUCTION })));
+        morsure.set(withSequence(ReduceMotion.Never, withTiming(1, { duration: 80, ...SANS_REDUCTION }), withTiming(0, { duration: 220, ...SANS_REDUCTION })));
+        secousse.set(withSequence(ReduceMotion.Never, withTiming(0.4, { duration: 60, ...SANS_REDUCTION }), withTiming(0, { duration: 300, ...SANS_REDUCTION })));
       }
       // Le billet montre le chemin : il plonge vers la fente et remonte.
-      tirage.set(withSequence(withTiming(vide + 18, { duration: 260, easing: Easing.out(Easing.quad), ...SANS_REDUCTION }), withSpring(0, RESSORT)));
+      tirage.set(withSequence(ReduceMotion.Never, withTiming(vide + 18, { duration: 260, easing: Easing.out(Easing.quad), ...SANS_REDUCTION }), withSpring(0, RESSORT)));
       scheduleOnRN(vibrer, 'leger');
     },
   });

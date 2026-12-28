@@ -11,6 +11,7 @@ import Animated, {
   useDerivedValue,
   useSharedValue,
   withDelay,
+  withSequence,
   withSpring,
   withTiming,
   type SharedValue,
@@ -71,13 +72,14 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
   const ondeAvance = useSharedValue(1);
   const accesPresse = useSharedValue(0);
   const enfonce = useSharedValue(0);
+  const eteinte = useSharedValue(0);
 
   /** Le grand titre n'appartient qu'à l'ouverture ; au retour d'un billet, la carte se déplie sans lui. */
   const [ouverture] = useState(() => entree.get() < 1);
 
   const plongee = useDerivedValue(() => partie(sortie.get(), 0, FIN_DE_PLONGEE));
-  /** L'ouverture, ou son retour en arrière quand on part vers le carnet. */
-  const vue = useDerivedValue(() => (reduit ? entree.get() : Math.min(entree.get(), melanger(1, CIEL_SEUL, versCarnet.get()))));
+  /** L'ouverture, ou son retour en arrière quand on part vers le carnet. En mouvement réduit, la carte est posée d'emblée : `voileReduit` la découvre. */
+  const vue = useDerivedValue(() => (reduit ? 1 : Math.min(entree.get(), melanger(1, CIEL_SEUL, versCarnet.get()))));
   /** En-tête et cartes, qui s'effacent aussi devant les billets. */
   const presence = useDerivedValue(() => Math.min(vue.get(), melanger(1, MOMENTS.interface[0], partie(versBillets.get(), 0, 0.75))));
   const camera = useDerivedValue<Camera>(() => {
@@ -138,6 +140,19 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
     scheduleOnRN(arriver, rang);
     if (Math.abs(rang - position.get()) <= 1.2) {
       position.set(withSpring(rang, { mass: 1, stiffness: 95, damping: 17, velocity: vitesse, reduceMotion: ReduceMotion.Never }));
+      return;
+    }
+    if (reduit) {
+      // Pas de vol au-dessus de l'Europe : la carte s'éteint, change de ville, se rallume.
+      eteinte.set(
+        withSequence(
+          ReduceMotion.Never,
+          withTiming(1, { duration: 200, reduceMotion: ReduceMotion.Never }, (fini) => {
+            if (fini) position.set(visee.get());
+          }),
+          withTiming(0, { duration: 260, reduceMotion: ReduceMotion.Never }),
+        ),
+      );
       return;
     }
     // Ville éloignée : le rang de cartes file jusqu'à elle pendant que la caméra y vole tout droit.
@@ -247,8 +262,10 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
   const titre = useAnimatedStyle(() => {
     const vient = sortieDouce(partie(entree.get(), MOMENTS.titre[0], MOMENTS.titre[1]));
     const part = partie(entree.get(), MOMENTS.finDuTitre[0], MOMENTS.finDuTitre[1]);
-    return { opacity: ouverture ? vient * (1 - part) : 0, transform: [{ translateY: 34 * (1 - vient) - 40 * part }, { scale: 1 + 0.08 * part }] };
+    return { opacity: vient * (1 - part), transform: [{ translateY: 34 * (1 - vient) - 40 * part }, { scale: 1 + 0.08 * part }] };
   });
+
+  const voileReduit = useAnimatedStyle(() => ({ opacity: Math.max(eteinte.get(), ouverture ? 1 - partie(entree.get(), MOMENTS.finDuTitre[0], 1) : 0) }));
 
   const mesurer = (e: LayoutChangeEvent) => setHauteurDesCartes(Math.round(e.nativeEvent.layout.height));
 
@@ -258,6 +275,17 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
     position.set(VILLES.indexOf(ville));
     visee.set(VILLES.indexOf(ville));
   }, [active, position, ville, visee]);
+
+  const titreDOuverture = (
+    <Animated.View pointerEvents="none" style={[styles.titre, { top: hauteur * 0.55 }, titre]}>
+      <Text style={[corps('titreFort', Math.min(54, largeur * 0.125), 1.25), styles.grandTitre]} maxFontSizeMultiplier={1}>
+        Grande Ourse
+      </Text>
+      <Text style={[textes.courant, styles.sousTitre]} maxFontSizeMultiplier={1.2}>
+        trains de nuit
+      </Text>
+    </Animated.View>
+  );
 
   return (
     <GestureDetector gesture={gestes}>
@@ -272,15 +300,6 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
             <Acces rang={0} nom="Mes billets" presse={accesPresse} enfonce={enfonce} ouvrir={() => scheduleOnUI(partirVers, 0)} />
             <Acces rang={1} nom="Le carnet" presse={accesPresse} enfonce={enfonce} ouvrir={() => scheduleOnUI(partirVers, 1)} />
           </View>
-        </Animated.View>
-
-        <Animated.View pointerEvents="none" style={[styles.titre, { top: hauteur * 0.55 }, titre]}>
-          <Text style={[corps('titreFort', Math.min(54, largeur * 0.125), 1.25), styles.grandTitre]} maxFontSizeMultiplier={1}>
-            Grande Ourse
-          </Text>
-          <Text style={[textes.courant, styles.sousTitre]} maxFontSizeMultiplier={1.2}>
-            trains de nuit
-          </Text>
         </Animated.View>
 
         <View style={[styles.rang, { bottom: basDesCartes, height: hauteurDesCartes }]}>
@@ -300,6 +319,8 @@ export function Carte({ entree, sortie, active, largeur, hauteur, ville, reduit,
             />
           ))}
         </View>
+        {reduit ? <Animated.View pointerEvents="none" style={[styles.plein, styles.nuit, voileReduit]} /> : null}
+        {ouverture ? titreDOuverture : null}
       </View>
     </GestureDetector>
   );
@@ -408,4 +429,5 @@ const styles = StyleSheet.create({
   grandTitre: { color: couleurs.creme, paddingHorizontal: 6, textAlign: 'center' },
   sousTitre: { color: couleurs.or, letterSpacing: 3, marginTop: 4 },
   rang: { position: 'absolute', left: 0, right: 0 },
+  nuit: { backgroundColor: couleurs.nuit },
 });

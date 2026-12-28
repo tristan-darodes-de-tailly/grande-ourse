@@ -79,7 +79,7 @@ export function Voiture({ entree, sortie, active, largeur, hauteur, ville, redui
       const cadre = lieuDe(etat.confort, numero)?.cadre;
       if (!cadre) return;
       refus.set({ ...cadre, y: cadre.y + haut });
-      alerte.set(withSequence(withTiming(1, { duration: 40 }), withTiming(0.15, { duration: 160 }), withTiming(1, { duration: 160 }), withTiming(0, { duration: 900 })));
+      alerte.set(withSequence(ReduceMotion.Never, withTiming(1, { duration: 40, reduceMotion: ReduceMotion.Never }), withTiming(0.15, { duration: 160, reduceMotion: ReduceMotion.Never }), withTiming(1, { duration: 160, reduceMotion: ReduceMotion.Never }), withTiming(0, { duration: 900, reduceMotion: ReduceMotion.Never })));
       setRefusee(numero);
       vibrer('net');
       return;
