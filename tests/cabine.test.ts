@@ -4,7 +4,7 @@ import { cadreDe, cadreDePlateau, disposer, objetSous, vueDeRepos, vueSur } from
 import { chute } from '@/dessin/objets/temps';
 import { LARGE, hautDeVoiture, lieuxDe, type Zone } from '@/dessin/voiture/geometrie';
 import { OPTIONS } from '@/domaine/tarifs';
-import { roulement } from '@/scenes/cabine/roulement';
+import { paru, roulement } from '@/scenes/cabine/roulement';
 
 const zone: Zone = { largeur: 411, haut: 108, bas: 680 };
 const CONFORTS = ['siege', 'couchette', 'cabine'] as const;
@@ -67,6 +67,10 @@ describe('compteur à rouleaux', () => {
       const lu = [3, 2, 1, 0].map((rang) => roulement(montant, rang)).join('');
       expect(Number(lu)).toBe(montant);
     }
+  });
+
+  it('ne montre pas de zéro en tête', () => {
+    expect([paru(83, 2), paru(99.5, 2), paru(103, 2), paru(0, 0)]).toEqual([0, 0.5, 1, 1]);
   });
 
   it('n’avance les dizaines que pendant que les unités passent de 9 à 0', () => {

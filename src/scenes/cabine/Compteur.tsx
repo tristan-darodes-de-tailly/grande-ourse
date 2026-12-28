@@ -1,11 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View, type TextStyle } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 
 import { familles } from '@/theme/textes';
 import { euros } from '@/domaine/tarifs';
 
-import { roulement } from './roulement';
+import { paru, roulement } from './roulement';
 
 const CHIFFRES = '0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n0';
 /** Le temps d'un changement de prix. */
@@ -33,7 +33,10 @@ interface Props {
 export function Compteur({ montant, total, famille, haut, couleur }: Props) {
   const taille = haut / 1.3;
   const texte: TextStyle = { fontFamily: familles[famille], fontSize: taille, lineHeight: haut, color: couleur, textAlign: 'center' };
-  const rouleaux = String(Math.round(total)).length;
+  // Un rouleau gagné reste : repasser de 103 à 83 doit voir le « 1 » s'en aller, pas disparaître.
+  const chiffres = String(Math.round(total)).length;
+  const [rouleaux, setRouleaux] = useState(chiffres);
+  if (chiffres > rouleaux) setRouleaux(chiffres);
   return (
     <View style={styles.rang} accessible accessibilityLabel={euros(total)}>
       {Array.from({ length: rouleaux }, (_, i) => rouleaux - 1 - i).map((rang) => (
@@ -47,7 +50,7 @@ export function Compteur({ montant, total, famille, haut, couleur }: Props) {
 }
 
 function Rouleau({ rang, montant, haut, largeur, texte }: { rang: number; montant: SharedValue<number>; haut: number; largeur: number; texte: TextStyle }) {
-  const bande = useAnimatedStyle(() => ({ transform: [{ translateY: -haut * roulement(montant.get(), rang) }] }));
+  const bande = useAnimatedStyle(() => ({ opacity: paru(montant.get(), rang), transform: [{ translateY: -haut * roulement(montant.get(), rang) }] }));
   return (
     <View style={{ width: largeur, height: haut, overflow: 'hidden' }}>
       <Animated.View style={[styles.bande, { height: haut * 11 }, bande]}>
