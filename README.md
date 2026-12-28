@@ -51,9 +51,10 @@ npm run types
 npm run lint
 npm run appareil     # piloter un appareil Android virtuel : captures, films, journal
 VILLE=rome npm run ville   # dessiner une ville dans .expo/rendu/rome.png, sans téléphone
+npm run icones       # redessiner les icônes de l'application dans assets/
 ```
 
-`npm run appareil` demande le SDK Android et un appareil virtuel ; les commandes sont décrites en tête de `scripts/appareil.mjs`.
+`npm run appareil` demande le SDK Android et un appareil virtuel ; les commandes sont décrites en tête de `scripts/appareil.mjs`. `npm run appareil taille 390 844` donne à l'écran les dimensions d'un autre téléphone.
 
 ## Limites connues
 
