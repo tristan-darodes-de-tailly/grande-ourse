@@ -21,6 +21,8 @@ npm run export:web   # le site prêt à publier, dans dist/
 
 `dist/` est une application à page unique : l'hébergeur doit rendre `index.html` pour toute adresse inconnue. Sur un écran large, l'application s'y présente dans un téléphone dessiné ; sur un téléphone, elle occupe tout l'écran.
 
+`vercel.json` règle la publication sur Vercel : la commande d'export, le renvoi de toute adresse vers `index.html`, et la consigne de ne pas indexer. La compagnie est fictive, le site demande donc aux moteurs de recherche de ne pas le référencer (balise dans `public/index.html`, en-tête dans `vercel.json`) ; retirer les deux pour le rouvrir.
+
 Chaque étape s'ouvre par son adresse, avec ce qui a été choisi avant elle :
 
 ```
